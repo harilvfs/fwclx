@@ -302,7 +302,9 @@ impl App {
                         self.theme = chosen;
                         self.mode = Mode::List;
                     }
-                    KeyCode::Esc | KeyCode::Char('q') => self.mode = Mode::List,
+                    KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('t') => {
+                        self.mode = Mode::List
+                    }
                     _ => self.mode = Mode::Theme(index),
                 }
             }
@@ -634,7 +636,7 @@ impl App {
             Mode::Filter(_) => "  type to filter · Enter apply · Esc cancel",
             Mode::Confirm(_) => "  y run in popup terminal · n/Esc cancel",
             Mode::Run(_) => "  PgUp/PgDn scroll · Ctrl+C interrupt · Enter close when done",
-            Mode::Theme(_) => "  j/k choose theme · Enter apply · Esc cancel",
+            Mode::Theme(_) => "  j/k choose theme · Enter apply · t/Esc close",
         };
         let paragraph = Paragraph::new(help).style(Style::default().fg(self.theme.secondary));
         frame.render_widget(paragraph, area);
