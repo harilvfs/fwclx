@@ -11,6 +11,7 @@ pub struct Ctx {
     pub distro: Distro,
     pub home:   PathBuf,
     pub cache:  PathBuf,
+    pub state:  PathBuf,
     pub config: PathBuf,
     pub data:   PathBuf,
     pub cargo:  PathBuf,

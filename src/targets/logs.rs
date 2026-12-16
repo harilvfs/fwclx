@@ -9,7 +9,7 @@ use crate::target::{Clean, Ctx, Scan, Target, privilege_command};
 
 pub struct Logs;
 
-fn rotated_name(name: &str) -> bool {
+pub(crate) fn rotated_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     if [".gz", ".bz2", ".xz", ".zst", ".lz4", ".old"].iter().any(|suffix| lower.ends_with(suffix)) {
         return true;
@@ -35,11 +35,13 @@ fn files_in(root: &str, max_depth: Option<usize>, rotated: bool) -> Vec<PathBuf>
 
 fn crash_files() -> Vec<PathBuf> {
     let mut files = files_in("/var/lib/systemd/coredump", None, false);
-    files.extend(files_in("/var/crash", Some(2), false).into_iter().filter(|path| {
-        path.extension()
-            .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("crash"))
-    }));
+    for root in ["/var/crash", "/var/spool/crash"] {
+        files.extend(files_in(root, Some(2), false).into_iter().filter(|path| {
+            path.extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("crash"))
+        }));
+    }
     files
 }
 

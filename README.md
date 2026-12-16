@@ -42,31 +42,48 @@ folders such as `~/Projects`, `~/src`, `~/dev`, `~/code`, and `~/repos`.
 | id | What it cleans | Notes |
 |---|---|---|
 | `pkgcache` | Distribution package cache or unused store paths | Arch also runs `paccache -ruk0` and removes stale `download-*` entries |
-| `journal` | systemd journal | Keeps the most recent 200 MiB |
-| `logs` | Rotated `/var/log` files and coredumps | Requires root |
+| `journal` | System systemd journal | Keeps the most recent 200 MiB |
+| `user-journal` | User systemd journal | Keeps the most recent 200 MiB |
+| `logs` | Rotated `/var/log` files, coredumps, and crash reports | Requires root |
+| `user-logs` | Rotated logs and crash files under `XDG_STATE_HOME` | |
 | `caches` | User cache entries under `XDG_CACHE_HOME` | Detected browser caches stay behind the opt-in `browser` target |
 | `dev-caches` | Developer caches outside `XDG_CACHE_HOME` | Discovered from cache environment variables and hidden tool directories |
+| `tool-caches` | Language toolchain caches outside `XDG_CACHE_HOME` | Opt-in; Go, Gradle, Maven, NuGet, Composer, Bazel, ccache, and sccache |
 | `cargo` | Cargo registry cache and sources | Re-fetched on the next build |
 | `rustup-tmp` | rustup temporary files and downloads | |
 | `builds` | Rust `target/` and JavaScript `node_modules/` directories | Skips the directory containing the running binary |
+| `test-caches` | Python, JavaScript, and coverage caches in project roots | Opt-in |
 | `toolchains` | Unused rustup toolchains | Keeps the default and project-pinned toolchains |
 | `flatpak` | Unused Flatpak runtimes | User and system installations |
-| `trash` | User trash | Freedesktop trash and `~/.Trash` |
+| `flatpak-apps` | Flatpak app cache directories under `~/.var/app` | Opt-in; app data and config stay untouched |
+| `snap` | Disabled Snap revisions and cached Snap packages | Detected when Snap is present |
+| `trash` | User trash | Freedesktop trash, `~/.Trash`, and `.Trash-uid` on mounted drives |
+| `tmp` | Current user's unused files in `/tmp` and `/var/tmp` | Older than 10 days; skips active files, sockets, and symlinks |
 | `root-caches` | Root user's XDG cache directory | Requires root |
 | `browser` | Installed browser caches detected from desktop entries | Opt-in; run it explicitly when needed |
-| `containers` | Podman and Distrobox reports | Report only |
-| `leftovers` | Downloaded package and installer files in Downloads | Report only |
+| `containers` | Podman, Docker, containerd, and Distrobox reports | Report only |
+| `leftovers` | Downloaded package, disk image, and installer files in Downloads | Report only |
+| `ostree` | rpm-ostree repository metadata | Cleanup `-m` only; deployments, kernels, and boot are never touched |
+| `custom` | Paths listed in `~/.config/fwclx/paths.toml` | Opt-in; protected paths are refused |
 
 ## Safety
 
-- fwclx never touches `/boot`, `/usr`, `/opt`, `/etc`, GRUB, the kernel, or system packages.
-- It never prunes Podman or Distrobox storage, so existing containers remain untouched.
+- fwclx never touches `/boot`, `/usr`, `/opt`, `/etc`, GRUB, the kernel, `/var/lib` package databases, or system packages.
+- It never prunes Podman, Docker, containerd, or Distrobox storage, so existing containers remain untouched.
 - `builds` only removes `target/` next to a `Cargo.toml` and `node_modules/` next to a `package.json`, and never the directory the running binary lives in.
+- `test-caches` only removes known test and build cache names under project roots and skips `vendor/`, `dist/`, virtual environments, and `node_modules/`.
 - `caches` removes top-level entries under `XDG_CACHE_HOME` and skips browser caches.
 - `dev-caches` only removes discovered hidden tool cache directories and directories declared by cache environment variables.
+- `tool-caches` only removes language toolchain cache directories inside the current user's home.
+- `flatpak-apps` only removes cache directories under `~/.var/app` and leaves application data and config alone.
+- `snap` removes only disabled revisions and cached Snap package files.
+- `tmp` only deletes current-user entries older than 10 days, skips active paths, symlinks, sockets, special files, and protected temp names, and requires a full stale-tree check for directories.
+- `journal` and `user-journal` keep the most recent 200 MiB. `user-logs` only removes rotated logs and crash files under `XDG_STATE_HOME`.
+- `ostree` only runs `rpm-ostree cleanup -m` and never prunes deployments, kernels, or boot entries.
 - `browser` detects installed browsers from desktop entries and clears their caches only when selected.
 - `toolchains` keeps the default toolchain and any toolchain pinned by a `rust-toolchain.toml` in the scanned project roots.
 - `containers` and `leftovers` are report-only.
+- `custom` never runs by default and refuses relative paths, symlinks, mount points, and protected system or credential paths.
 
 ## Supported distributions
 
@@ -93,8 +110,33 @@ Privileged actions run directly as root, or through `sudo` or `doas` when
 available. Termux commands run as the user without root.
 
 The remaining targets are available on supported systems when the relevant
-tools or paths exist: journal, logs, caches, dev-caches, cargo, rustup-tmp,
-builds, toolchains, flatpak, trash, browser, containers, and leftovers.
+tools or paths exist: journal, user-journal, logs, user-logs, caches,
+dev-caches, tool-caches, cargo, rustup-tmp, builds, test-caches, toolchains,
+flatpak, flatpak-apps, snap, trash, tmp, browser, containers, leftovers,
+ostree, and custom.
+
+## Custom paths
+
+The opt-in `custom` target reads extra cleanup paths from
+`~/.config/fwclx/paths.toml` (or `$XDG_CONFIG_HOME/fwclx/paths.toml`). On the
+first run, fwclx creates this file with a commented dummy sample:
+
+```toml
+# dummy paths.toml created on first run
+# uncomment and edit paths you no longer need
+# paths must be absolute or use ~, $HOME, or ${HOME}
+# paths = ["~/Downloads/example-old-archives", "/var/tmp/example-old-build"]
+```
+
+Uncomment and replace the example paths to configure cleanup. An existing file
+is never overwritten.
+
+Use `fwclx scan custom` to preview what would be removed and
+`fwclx clean custom --apply` to delete it after confirmation. Paths must be
+absolute or start with `~`, `$HOME`, or `${HOME}`. Relative paths, symlinks,
+filesystem mount points, package databases, boot or kernel paths, container
+storage, credential directories, `/var/log`, `/var/cache`, and other
+protected system locations are refused.
 
 ## TUI
 
@@ -113,7 +155,7 @@ The list scans in the background, so the interface opens immediately.
 | `y` | Run the cleanup live in the popup terminal |
 | `/` | Filter targets; matches are highlighted |
 | `r` | Rescan |
-| `t` | Open the theme selector |
+| `t` | Open or close the theme selector |
 | `PgUp` / `PgDn`, wheel in popup | Scroll command output |
 | `Ctrl+C` in popup | Interrupt the running command |
 | `Enter` in popup | Close it when finished |

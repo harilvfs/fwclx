@@ -107,14 +107,19 @@ fn default_roots(home: &Path) -> Vec<PathBuf> {
     roots
 }
 
-fn context(roots: Vec<PathBuf>) -> target::Ctx {
-    let home = std::env::var_os("HOME")
+fn home_dir() -> PathBuf {
+    std::env::var_os("HOME")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/"));
+        .unwrap_or_else(|| PathBuf::from("/"))
+}
+
+fn context(roots: Vec<PathBuf>) -> target::Ctx {
+    let home = home_dir();
 
     let cache = xdg_home("XDG_CACHE_HOME", &home, ".cache");
     let config = xdg_home("XDG_CONFIG_HOME", &home, ".config");
+    let state = xdg_home("XDG_STATE_HOME", &home, ".local/state");
     let data = xdg_home("XDG_DATA_HOME", &home, ".local/share");
     let cargo = env_home("CARGO_HOME", &home, ".cargo");
     let rustup = env_home("RUSTUP_HOME", &home, ".rustup");
@@ -127,6 +132,7 @@ fn context(roots: Vec<PathBuf>) -> target::Ctx {
         distro: Distro::detect(),
         home,
         cache,
+        state,
         config,
         data,
         cargo,
@@ -151,6 +157,11 @@ fn select(ids: &[String]) -> Result<Vec<Box<dyn Target>>> {
 }
 
 pub fn run(cli: Cli) -> Result<()> {
+    let config = xdg_home("XDG_CONFIG_HOME", &home_dir(), ".config");
+    if let Err(error) = targets::custom::ensure_config(&config) {
+        eprintln!("warning: could not create default custom paths config: {error}");
+    }
+
     if let Some(theme) = &cli.set_theme {
         if theme == "default" {
             theme::reset();

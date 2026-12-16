@@ -64,6 +64,8 @@ fn is_installer(path: &Path) -> bool {
         ".flatpakref",
         ".snap",
         ".iso",
+        ".img",
+        ".raw",
     ];
     name.contains(".pkg.tar.") || SUFFIXES.iter().any(|suffix| name.ends_with(suffix))
 }
@@ -78,7 +80,7 @@ impl Target for Leftovers {
     }
 
     fn description(&self) -> &'static str {
-        "Downloaded package and installer files in Downloads; never auto-deleted"
+        "Downloaded package, disk image, and installer files in Downloads; never auto-deleted"
     }
 
     fn safe_default(&self) -> bool {
@@ -139,6 +141,8 @@ mod tests {
         assert!(is_installer(Path::new("app.deb")));
         assert!(is_installer(Path::new("app.pkg.tar.zst")));
         assert!(is_installer(Path::new("app.AppImage")));
+        assert!(is_installer(Path::new("disk.img")));
+        assert!(is_installer(Path::new("installer.flatpak")));
         assert!(!is_installer(Path::new("notes.txt")));
     }
 

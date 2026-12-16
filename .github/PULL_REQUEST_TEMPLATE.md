@@ -15,7 +15,7 @@
 
 - [ ] `cargo xtask ci` passes locally
 - [ ] Tested on the affected distro(s), or explained why that was not possible
-- [ ] Safety rules respected (no `/boot`, `/usr`, `/opt`, `/etc`, GRUB, kernel, system packages, podman/distrobox storage)
+- [ ] Safety rules respected (no `/boot`, `/usr`, `/opt`, `/etc`, GRUB, kernel, system packages, podman/docker/containerd/distrobox storage)
 - [ ] No em dashes added
 
 ### Screenshots

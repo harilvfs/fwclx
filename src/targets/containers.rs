@@ -1,8 +1,22 @@
+use std::path::Path;
+
 use anyhow::Result;
 
-use crate::target::{Clean, Ctx, Scan, Target, run_capture};
+use crate::size::{dir_size, human};
+use crate::target::{Clean, Ctx, Scan, Target, has, run_capture};
 
 pub struct Containers;
+
+fn append_report(details: &mut Vec<String>, label: &str, output: Option<String>) {
+    match output {
+        Some(output) => {
+            details.push(String::new());
+            details.push(format!("{label}:"));
+            details.extend(output.lines().map(str::to_string));
+        }
+        None => details.push(format!("{label}: not available")),
+    }
+}
 
 impl Target for Containers {
     fn id(&self) -> &'static str {
@@ -10,11 +24,11 @@ impl Target for Containers {
     }
 
     fn name(&self) -> &'static str {
-        "Distrobox / Podman (report only)"
+        "Podman / Docker / Distrobox (report only)"
     }
 
     fn description(&self) -> &'static str {
-        "Container storage is never pruned: it holds your distrobox boxes"
+        "Container storage is never pruned: it may hold distrobox boxes, images, and volumes"
     }
 
     fn safe_default(&self) -> bool {
@@ -24,15 +38,39 @@ impl Target for Containers {
     fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
         let mut details = Vec::new();
 
-        if let Some(output) = run_capture("podman", &["system", "df"]) {
-            details.extend(output.lines().map(str::to_string));
+        if has("podman") {
+            append_report(&mut details, "podman", run_capture("podman", &["system", "df"]));
         } else {
             details.push("podman not found".into());
         }
 
-        if let Some(output) = run_capture("distrobox", &["list"]) {
-            details.push(String::new());
-            details.extend(output.lines().map(str::to_string));
+        if has("docker") {
+            append_report(&mut details, "docker", run_capture("docker", &["system", "df"]));
+        } else {
+            details.push("docker not found".into());
+        }
+
+        if has("distrobox") {
+            append_report(&mut details, "distrobox", run_capture("distrobox", &["list"]));
+        } else {
+            details.push("distrobox not found".into());
+        }
+
+        for (label, path) in
+            [("containerd storage", "/var/lib/containerd"), ("docker storage", "/var/lib/docker")]
+        {
+            let path = Path::new(path);
+            if path.is_dir() {
+                details.push(format!("{label}: {} (report only)", human(dir_size(path))));
+            }
+        }
+
+        if has("ctr") {
+            append_report(
+                &mut details,
+                "containerd namespaces",
+                run_capture("ctr", &["namespaces", "ls"]),
+            );
         }
 
         Ok(Scan { bytes: 0, details })
@@ -42,7 +80,8 @@ impl Target for Containers {
         Ok(Clean {
             freed:   0,
             actions: vec![
-                "report-only: distrobox/podman storage is intentionally never pruned".into(),
+                "report-only: podman, docker, containerd, and distrobox storage are never pruned"
+                    .into(),
             ],
         })
     }
