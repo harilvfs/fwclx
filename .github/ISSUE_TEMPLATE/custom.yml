@@ -1,0 +1,42 @@
+name: "Custom Issue"
+description: "Use this template to submit a custom issue"
+title: "[Custom]: "
+labels: ["custom"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: "Description"
+      description: "Provide a clear and concise description of the issue or request."
+      placeholder: "Explain the issue or request in detail."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to Reproduce (if applicable)"
+      description: "List the steps to reproduce the issue."
+      placeholder: |
+        1. First step
+        2. Second step
+    validations:
+      required: false
+
+  - type: textarea
+    id: proposed_solution
+    attributes:
+      label: "Proposed Solution (if applicable)"
+      description: "If you have a solution in mind, describe it here."
+      placeholder: "Explain your proposed solution (optional)."
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional_info
+    attributes:
+      label: "Additional Information"
+      description: "Include any relevant details, references, or extra context."
+      placeholder: "Add extra context here."
+    validations:
+      required: false

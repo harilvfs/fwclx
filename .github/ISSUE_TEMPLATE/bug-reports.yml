@@ -1,0 +1,114 @@
+name: "Bug Report"
+description: "Report a bug to help us improve"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: "Description"
+      description: "Provide a clear and concise description of the bug."
+      placeholder: "Describe the issue in detail..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to Reproduce"
+      description: "List the steps to reproduce the issue."
+      placeholder: |
+        1. First step
+        2. Second step
+        3. Additional steps
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: "Expected Behavior"
+      description: "What should happen instead?"
+      placeholder: "Describe the intended or correct behavior."
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual_behavior
+    attributes:
+      label: "Actual Behavior"
+      description: "What actually happens? Include errors, wrong output, or unexpected deletions."
+      placeholder: "Paste errors or describe what happened."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: distro
+    attributes:
+      label: "Distro or Platform"
+      description: "Which distro or platform are you using?"
+      options:
+        - Arch Linux
+        - Debian / Ubuntu
+        - Fedora / RHEL
+        - openSUSE
+        - Alpine
+        - Void
+        - Gentoo
+        - NixOS
+        - Guix
+        - Solus
+        - Slackware
+        - Mageia / PCLinuxOS
+        - Termux
+        - FreeBSD / DragonFly
+        - OpenBSD
+        - NetBSD
+        - Other (please specify below)
+    validations:
+      required: true
+
+  - type: input
+    id: other_distro
+    attributes:
+      label: "Other Distro or Platform"
+      description: "If you selected Other, specify it here."
+      placeholder: "e.g. Alpine edge, GhostBSD, Bazzite"
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: "fwclx Version"
+      description: "Output of `fwclx --version`."
+      placeholder: "e.g. fwclx 0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: "Environment"
+      description: "Shell, terminal, and init system (if relevant)."
+      placeholder: "e.g. bash, kitty, systemd"
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional_info
+    attributes:
+      label: "Additional Information"
+      description: "Include any other relevant details, logs, or screenshots."
+      placeholder: "Paste logs or extra notes here."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Code of Conduct
+      description: By submitting this issue, you agree to follow our [Code of Conduct](https://github.com/harilvfs/fwclx/blob/main/.github/CODE_OF_CONDUCT.md)
+      options:
+        - label: I agree to follow this project's Code of Conduct
+          required: true

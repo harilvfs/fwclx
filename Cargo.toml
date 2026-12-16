@@ -1,0 +1,20 @@
+[package]
+name = "fwclx"
+version = "1.0.0"
+edition = "2024"
+description = "Cross-distribution Linux cleanup CLI and TUI"
+license = "MIT"
+
+[workspace]
+members = ["xtask"]
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
+portable-pty = "0.9.0"
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
+serde_json = "1"
+tui-term = { version = "0.3.4", default-features = false }
+vt100-ctt = "0.17.1"
+walkdir = "2"

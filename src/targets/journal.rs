@@ -1,0 +1,90 @@
+use std::path::Path;
+
+use anyhow::Result;
+
+use crate::distro::Family;
+use crate::size::{dir_size, human};
+use crate::target::{Clean, Ctx, Scan, Target, has, privilege_command};
+
+pub struct Journal;
+
+const KEEP: u64 = 200 * 1024 * 1024;
+
+impl Target for Journal {
+    fn id(&self) -> &'static str {
+        "journal"
+    }
+
+    fn name(&self) -> &'static str {
+        "System journal"
+    }
+
+    fn description(&self) -> &'static str {
+        "systemd journal logs (keeps the most recent 200 MiB)"
+    }
+
+    fn privileged(&self, ctx: &Ctx) -> bool {
+        ctx.distro.family != Family::Termux
+    }
+
+    fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
+        let mut bytes = 0;
+        let mut details = Vec::new();
+        for path in ["/var/log/journal", "/run/log/journal"] {
+            let path = Path::new(path);
+            if path.exists() {
+                let size = dir_size(path);
+                bytes += size;
+                details.push(format!("{}: {}", path.display(), human(size)));
+            }
+        }
+
+        let reclaimable = bytes.saturating_sub(KEEP);
+        Ok(Scan {
+            bytes:   reclaimable,
+            details: {
+                details.push(format!("reclaimable (keeps 200 MiB): {}", human(reclaimable)));
+                details
+            },
+        })
+    }
+
+    fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
+        let before = self.scan(ctx)?.bytes;
+        if !has("journalctl") {
+            return Ok(Clean {
+                freed:   0,
+                actions: vec!["journalctl not available (systemd is not in use)".into()],
+            });
+        }
+        if !apply {
+            return Ok(Clean {
+                freed:   before,
+                actions: vec![
+                    "would run: journalctl --rotate".into(),
+                    "would run: journalctl --vacuum-size=200M".into(),
+                ],
+            });
+        }
+
+        let Some(mut rotate) = privilege_command("journalctl") else {
+            return Ok(Clean {
+                freed:   0,
+                actions: vec!["skipped: no sudo or doas available".into()],
+            });
+        };
+        let rotate_status = rotate.arg("--rotate").status()?;
+        let vacuum_status = privilege_command("journalctl")
+            .expect("privilege command available")
+            .args(["--vacuum-size=200M"])
+            .status()?;
+        let after = self.scan(ctx)?.bytes;
+        Ok(Clean {
+            freed:   before.saturating_sub(after),
+            actions: vec![
+                format!("ran: journalctl --rotate ({rotate_status})"),
+                format!("ran: journalctl --vacuum-size=200M ({vacuum_status})"),
+            ],
+        })
+    }
+}
