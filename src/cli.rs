@@ -73,6 +73,18 @@ pub enum Command {
         /// shell to generate completions for
         shell: clap_complete::Shell,
     },
+    /// remove installed fwclx files
+    Uninstall {
+        /// preview what would be removed without deleting files
+        #[arg(long)]
+        dry_run:     bool,
+        /// skip the confirmation prompt
+        #[arg(long, short = 'y')]
+        yes:         bool,
+        /// keep the fwclx config directory
+        #[arg(long)]
+        keep_config: bool,
+    },
 }
 
 fn env_home(var: &str, home: &Path, fallback: &str) -> PathBuf {
@@ -157,9 +169,11 @@ fn select(ids: &[String]) -> Result<Vec<Box<dyn Target>>> {
 }
 
 pub fn run(cli: Cli) -> Result<()> {
-    let config = xdg_home("XDG_CONFIG_HOME", &home_dir(), ".config");
-    if let Err(error) = targets::custom::ensure_config(&config) {
-        eprintln!("warning: could not create default custom paths config: {error}");
+    if !matches!(&cli.command, Some(Command::Uninstall { .. })) {
+        let config = xdg_home("XDG_CONFIG_HOME", &home_dir(), ".config");
+        if let Err(error) = targets::custom::ensure_config(&config) {
+            eprintln!("warning: could not create default custom paths config: {error}");
+        }
     }
 
     if let Some(theme) = &cli.set_theme {
@@ -244,5 +258,8 @@ pub fn run(cli: Cli) -> Result<()> {
         }
         Command::Setup { dry_run } => setup::run_setup(dry_run),
         Command::Completions { shell } => setup::run_completions(shell),
+        Command::Uninstall { dry_run, yes, keep_config } => {
+            setup::run_uninstall(dry_run, yes, keep_config)
+        }
     }
 }

@@ -26,6 +26,8 @@ fwclx --set-theme default     # reset to Catppuccin Mocha
 fwclx setup                   # install shell completions and desktop entry
 fwclx setup --dry-run         # preview setup paths
 fwclx completions bash        # print completion script to stdout
+fwclx uninstall               # remove installed fwclx files after confirmation
+fwclx uninstall --dry-run     # preview what uninstall would remove
 ```
 
 Add extra project roots when scanning for build artifacts:
@@ -195,6 +197,16 @@ stdout.
 As root, setup writes under `/usr/share`. Otherwise it uses `XDG_DATA_HOME`
 or `~/.local/share`. On Termux, completions go under `$PREFIX` and the desktop
 entry is skipped.
+
+## Uninstall
+
+Run `fwclx uninstall` to remove the binary from `/usr/local/bin`, `~/.cargo/bin`,
+`~/.local/bin`, or `$PREFIX/bin` on Termux, along with shell completions and
+the desktop entry. It also removes the fwclx config directory.
+
+Use `fwclx uninstall --dry-run` to preview without deleting anything, `--yes`
+to skip confirmation, or `--keep-config` to keep `~/.config/fwclx`. Removal from
+system directories uses `sudo` or `doas` when available.
 
 ## Development
 

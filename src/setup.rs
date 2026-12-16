@@ -1,12 +1,14 @@
+use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::{fs, io};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::CommandFactory;
 use clap_complete::Shell;
 
 use crate::cli::Cli;
 use crate::distro::{Distro, Family};
+use crate::target::privilege_command;
 
 const DESKTOP_FILE: &str = "[Desktop Entry]
 Name=fwclx
@@ -97,6 +99,168 @@ fn generate(shell: Shell, content: &mut Vec<u8>) {
     clap_complete::generate(shell, &mut command, "fwclx", content);
 }
 
+fn home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME").filter(|value| !value.is_empty()).map(PathBuf::from)
+}
+
+fn xdg_config_dir() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+}
+
+fn config_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(home) = home_dir() {
+        dirs.push(home.join(".config/fwclx"));
+    }
+    if let Some(config) = xdg_config_dir() {
+        let dir = config.join("fwclx");
+        if !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    dirs
+}
+
+fn share_dirs() -> Vec<PathBuf> {
+    if is_termux() {
+        return vec![termux_prefix().join("share")];
+    }
+    let mut dirs = vec![PathBuf::from("/usr/share")];
+    let data = data_dir();
+    if !dirs.contains(&data) {
+        dirs.push(data);
+    }
+    dirs
+}
+
+fn binary_candidates() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if is_termux() {
+        paths.push(termux_prefix().join("bin/fwclx"));
+    } else {
+        paths.push(PathBuf::from("/usr/local/bin/fwclx"));
+    }
+    if let Some(home) = home_dir() {
+        let cargo_home = std::env::var_os("CARGO_HOME")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home.join(".cargo"));
+        paths.push(cargo_home.join("bin/fwclx"));
+        paths.push(home.join(".local/bin/fwclx"));
+    }
+    paths
+}
+
+struct Removal {
+    label: &'static str,
+    path:  PathBuf,
+}
+
+fn add_existing(entries: &mut Vec<Removal>, label: &'static str, path: PathBuf) {
+    if fs::symlink_metadata(&path).is_ok() && !entries.iter().any(|entry| entry.path == path) {
+        entries.push(Removal { label, path });
+    }
+}
+
+fn uninstall_entries(keep_config: bool) -> Vec<Removal> {
+    let mut entries = Vec::new();
+
+    for path in binary_candidates() {
+        add_existing(&mut entries, "binary", path);
+    }
+    for share in share_dirs() {
+        add_existing(
+            &mut entries,
+            "bash completions",
+            share.join("bash-completion/completions/fwclx"),
+        );
+        add_existing(&mut entries, "zsh completions", share.join("zsh/site-functions/_fwclx"));
+        add_existing(
+            &mut entries,
+            "fish completions",
+            share.join("fish/vendor_completions.d/fwclx.fish"),
+        );
+        add_existing(&mut entries, "desktop entry", share.join("applications/fwclx.desktop"));
+    }
+    if !keep_config {
+        for dir in config_dirs() {
+            add_existing(&mut entries, "config directory", dir);
+        }
+    }
+
+    entries
+}
+
+fn remove_with_privilege(path: &Path, is_dir: bool) -> Result<()> {
+    let mut command =
+        privilege_command("rm").context("permission denied and no sudo or doas is available")?;
+    command.arg(if is_dir { "-rf" } else { "-f" }).arg(path);
+    let status = command.status().context("failed to run rm")?;
+    if !status.success() {
+        bail!("failed to remove {} ({status})", path.display());
+    }
+    Ok(())
+}
+
+fn remove_entry(path: &Path) -> Result<()> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(error).with_context(|| format!("failed to inspect {}", path.display()));
+        }
+    };
+    let is_dir = meta.is_dir();
+    let result = if is_dir { fs::remove_dir_all(path) } else { fs::remove_file(path) };
+    match result {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            remove_with_privilege(path, is_dir)
+        }
+        Err(error) => Err(error).with_context(|| format!("failed to remove {}", path.display())),
+    }
+}
+
+pub fn run_uninstall(dry_run: bool, yes: bool, keep_config: bool) -> Result<()> {
+    let entries = uninstall_entries(keep_config);
+    if entries.is_empty() {
+        println!("no installed fwclx files found in known locations");
+        return Ok(());
+    }
+
+    if dry_run {
+        println!("dry run: no files removed");
+    }
+    for entry in &entries {
+        let verb = if dry_run { "would remove" } else { "will remove" };
+        println!("{verb} {}: {}", entry.label, entry.path.display());
+    }
+    if dry_run {
+        return Ok(());
+    }
+
+    if !yes {
+        print!("Type 'yes' to uninstall fwclx: ");
+        io::stdout().flush()?;
+        let mut answer = String::new();
+        io::stdin().read_line(&mut answer)?;
+        if answer.trim() != "yes" {
+            println!("aborted");
+            return Ok(());
+        }
+    }
+
+    for entry in &entries {
+        remove_entry(&entry.path)?;
+        println!("removed {}: {}", entry.label, entry.path.display());
+    }
+    println!("fwclx uninstalled");
+    Ok(())
+}
+
 pub fn run_setup(dry_run: bool) -> Result<()> {
     if dry_run {
         println!("dry run: no files written");
@@ -153,6 +317,22 @@ mod tests {
     fn desktop_entry_launches_tui() {
         assert!(DESKTOP_FILE.contains("Exec=fwclx tui"));
         assert!(DESKTOP_FILE.contains("Terminal=true"));
+    }
+
+    #[test]
+    fn removes_files_and_directories() {
+        let base =
+            std::env::temp_dir().join(format!("fwclx-uninstall-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(base.join("nested")).unwrap();
+        fs::write(base.join("file"), b"x").unwrap();
+        fs::write(base.join("nested/file"), b"y").unwrap();
+
+        remove_entry(&base.join("file")).unwrap();
+        assert!(!base.join("file").exists());
+        remove_entry(&base).unwrap();
+        assert!(!base.exists());
+        remove_entry(&base).unwrap();
     }
 
     #[test]
