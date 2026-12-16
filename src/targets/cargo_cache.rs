@@ -1,9 +1,13 @@
+use std::path::PathBuf;
+
 use anyhow::Result;
 
 use crate::size::{dir_size, human};
 use crate::target::{Clean, Ctx, Scan, Target};
 
-const PATHS: &[&str] = &[".cargo/registry/cache", ".cargo/registry/src"];
+fn paths(ctx: &Ctx) -> [PathBuf; 2] {
+    [ctx.cargo.join("registry/cache"), ctx.cargo.join("registry/src")]
+}
 
 pub struct CargoCache;
 
@@ -23,12 +27,11 @@ impl Target for CargoCache {
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let mut bytes = 0;
         let mut details = Vec::new();
-        for relative in PATHS {
-            let path = ctx.home.join(relative);
-            if path.exists() {
+        for path in paths(ctx) {
+            if path.is_dir() {
                 let size = dir_size(&path);
                 bytes += size;
-                details.push(format!("{relative}: {}", human(size)));
+                details.push(format!("{}: {}", ctx.display_path(&path), human(size)));
             }
         }
         Ok(Scan { bytes, details })
@@ -38,17 +41,18 @@ impl Target for CargoCache {
         let before = self.scan(ctx)?.bytes;
         let mut actions = Vec::new();
 
-        for relative in PATHS {
-            let path = ctx.home.join(relative);
-            if !path.exists() {
+        for path in paths(ctx) {
+            if !path.is_dir() {
                 continue;
             }
-            if apply {
-                if std::fs::remove_dir_all(&path).is_ok() {
-                    actions.push(format!("removed {relative}"));
-                }
-            } else {
-                actions.push(format!("would remove {relative}"));
+            let label = ctx.display_path(&path);
+            if !apply {
+                actions.push(format!("would remove {label}"));
+                continue;
+            }
+            match std::fs::remove_dir_all(&path) {
+                Ok(()) => actions.push(format!("removed {label}")),
+                Err(error) => actions.push(format!("failed to remove {label}: {error}")),
             }
         }
 

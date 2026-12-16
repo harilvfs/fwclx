@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
@@ -10,7 +10,18 @@ use crate::distro::Distro;
 pub struct Ctx {
     pub distro: Distro,
     pub home:   PathBuf,
+    pub cache:  PathBuf,
+    pub config: PathBuf,
+    pub data:   PathBuf,
+    pub cargo:  PathBuf,
+    pub rustup: PathBuf,
     pub roots:  Vec<PathBuf>,
+}
+
+impl Ctx {
+    pub fn display_path(&self, path: &Path) -> String {
+        path.strip_prefix(&self.home).unwrap_or(path).display().to_string()
+    }
 }
 
 #[derive(Debug, Default)]

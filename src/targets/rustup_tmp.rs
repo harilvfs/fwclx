@@ -1,9 +1,13 @@
+use std::path::PathBuf;
+
 use anyhow::Result;
 
 use crate::size::{dir_size, human};
 use crate::target::{Clean, Ctx, Scan, Target};
 
-const PATHS: &[&str] = &[".rustup/tmp", ".rustup/downloads"];
+fn paths(ctx: &Ctx) -> [PathBuf; 2] {
+    [ctx.rustup.join("tmp"), ctx.rustup.join("downloads")]
+}
 
 pub struct RustupTmp;
 
@@ -23,12 +27,11 @@ impl Target for RustupTmp {
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let mut bytes = 0;
         let mut details = Vec::new();
-        for relative in PATHS {
-            let path = ctx.home.join(relative);
-            if path.exists() {
+        for path in paths(ctx) {
+            if path.is_dir() {
                 let size = dir_size(&path);
                 bytes += size;
-                details.push(format!("{relative}: {}", human(size)));
+                details.push(format!("{}: {}", ctx.display_path(&path), human(size)));
             }
         }
         Ok(Scan { bytes, details })
@@ -38,25 +41,28 @@ impl Target for RustupTmp {
         let before = self.scan(ctx)?.bytes;
         let mut actions = Vec::new();
 
-        for relative in PATHS {
-            let path = ctx.home.join(relative);
-            if !path.exists() {
+        for path in paths(ctx) {
+            if !path.is_dir() {
                 continue;
             }
-            if apply {
-                if let Ok(entries) = std::fs::read_dir(&path) {
-                    for entry in entries.flatten() {
-                        let child = entry.path();
-                        if child.is_dir() {
-                            let _ = std::fs::remove_dir_all(&child);
-                        } else {
-                            let _ = std::fs::remove_file(&child);
-                        }
+            let label = ctx.display_path(&path);
+            if !apply {
+                actions.push(format!("would clear {label}"));
+                continue;
+            }
+            let result = std::fs::read_dir(&path).map(|entries| {
+                for entry in entries.flatten() {
+                    let child = entry.path();
+                    if child.is_dir() {
+                        let _ = std::fs::remove_dir_all(&child);
+                    } else {
+                        let _ = std::fs::remove_file(&child);
                     }
-                    actions.push(format!("cleared {relative}"));
                 }
-            } else {
-                actions.push(format!("would clear {relative}"));
+            });
+            match result {
+                Ok(()) => actions.push(format!("cleared {label}")),
+                Err(error) => actions.push(format!("failed to clear {label}: {error}")),
             }
         }
 

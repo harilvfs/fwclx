@@ -34,17 +34,24 @@ fn pinned(ctx: &Ctx) -> Vec<String> {
             .into_iter()
             .filter_map(|entry| entry.ok())
         {
-            let name = entry.file_name().to_string_lossy();
-            if name != "rust-toolchain.toml" && name != "rust-toolchain" {
+            let file_name = entry.file_name().to_string_lossy();
+            if file_name != "rust-toolchain.toml" && file_name != "rust-toolchain" {
                 continue;
             }
-            if let Ok(content) = std::fs::read_to_string(entry.path()) {
-                for line in content.lines() {
-                    if let Some((key, value)) = line.split_once('=')
-                        && key.trim() == "channel"
-                    {
+            let Ok(content) = std::fs::read_to_string(entry.path()) else {
+                continue;
+            };
+            for line in content.lines() {
+                let line = line.trim();
+                if line.is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                if let Some((key, value)) = line.split_once('=') {
+                    if key.trim() == "channel" {
                         channels.push(value.trim().trim_matches('"').to_string());
                     }
+                } else if file_name == "rust-toolchain" && !line.starts_with('[') {
+                    channels.push(line.trim_matches('"').to_string());
                 }
             }
         }
@@ -76,7 +83,7 @@ impl Target for Toolchains {
         let mut details = Vec::new();
 
         for (name, is_default) in installed() {
-            let dir = ctx.home.join(".rustup/toolchains").join(&name);
+            let dir = ctx.rustup.join("toolchains").join(&name);
             let size = dir_size(&dir);
             let kept = is_default || is_pinned(&name, &channels);
             if kept {
@@ -100,7 +107,7 @@ impl Target for Toolchains {
                 continue;
             }
 
-            let dir = ctx.home.join(".rustup/toolchains").join(&name);
+            let dir = ctx.rustup.join("toolchains").join(&name);
             let size = dir_size(&dir);
 
             if apply {

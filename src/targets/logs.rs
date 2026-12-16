@@ -10,11 +10,12 @@ use crate::target::{Clean, Ctx, Scan, Target, privilege_command};
 pub struct Logs;
 
 fn rotated_name(name: &str) -> bool {
-    if name.ends_with(".gz") || name.ends_with(".old") || name.ends_with(".xz") {
+    let lower = name.to_ascii_lowercase();
+    if [".gz", ".bz2", ".xz", ".zst", ".lz4", ".old"].iter().any(|suffix| lower.ends_with(suffix)) {
         return true;
     }
     name.rsplit_once('.')
-        .is_some_and(|(_, ext)| !ext.is_empty() && ext.chars().all(|c| c.is_ascii_digit()))
+        .is_some_and(|(_, ext)| !ext.is_empty() && ext.chars().all(|ch| ch.is_ascii_digit()))
 }
 
 fn files_in(root: &str, max_depth: Option<usize>, rotated: bool) -> Vec<PathBuf> {
@@ -32,6 +33,16 @@ fn files_in(root: &str, max_depth: Option<usize>, rotated: bool) -> Vec<PathBuf>
         .collect()
 }
 
+fn crash_files() -> Vec<PathBuf> {
+    let mut files = files_in("/var/lib/systemd/coredump", None, false);
+    files.extend(files_in("/var/crash", Some(2), false).into_iter().filter(|path| {
+        path.extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("crash"))
+    }));
+    files
+}
+
 fn total(paths: &[PathBuf]) -> u64 {
     paths.iter().filter_map(|path| std::fs::metadata(path).ok()).map(|meta| meta.len()).sum()
 }
@@ -46,7 +57,7 @@ impl Target for Logs {
     }
 
     fn description(&self) -> &'static str {
-        "Rotated /var/log files (*.gz, *.old, *.1, ...) and systemd coredumps"
+        "Rotated /var/log files (*.gz, *.bz2, *.old, *.1, ...) and crash/coredump files"
     }
 
     fn privileged(&self, ctx: &Ctx) -> bool {
@@ -55,14 +66,14 @@ impl Target for Logs {
 
     fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
         let log_bytes = total(&files_in("/var/log", Some(2), true));
-        let core_bytes = total(&files_in("/var/lib/systemd/coredump", None, false));
+        let core_bytes = total(&crash_files());
 
         let mut details = Vec::new();
         if log_bytes > 0 {
             details.push(format!("rotated /var/log: {}", human(log_bytes)));
         }
         if core_bytes > 0 {
-            details.push(format!("coredumps: {}", human(core_bytes)));
+            details.push(format!("crash/coredump files: {}", human(core_bytes)));
         }
 
         Ok(Scan { bytes: log_bytes + core_bytes, details })
@@ -70,7 +81,7 @@ impl Target for Logs {
 
     fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
         let logs = files_in("/var/log", Some(2), true);
-        let cores = files_in("/var/lib/systemd/coredump", None, false);
+        let cores = crash_files();
         let bytes = total(&logs) + total(&cores);
 
         if logs.is_empty() && cores.is_empty() {
@@ -82,7 +93,7 @@ impl Target for Logs {
                 freed:   bytes,
                 actions: vec![
                     format!("would delete {} rotated /var/log file(s)", logs.len()),
-                    format!("would delete {} coredump file(s)", cores.len()),
+                    format!("would delete {} crash/coredump file(s)", cores.len()),
                 ],
             });
         }
@@ -103,12 +114,14 @@ impl Target for Logs {
                 let after = self.scan(ctx)?.bytes;
                 Ok(Clean {
                     freed:   bytes.saturating_sub(after),
-                    actions: vec![format!("deleted rotated logs and coredumps ({status})")],
+                    actions: vec![format!(
+                        "deleted rotated logs and crash/coredump files ({status})"
+                    )],
                 })
             }
             Err(error) => Ok(Clean {
                 freed:   0,
-                actions: vec![format!("failed to delete logs and coredumps: {error}")],
+                actions: vec![format!("failed to delete logs and crash/coredump files: {error}")],
             }),
         }
     }

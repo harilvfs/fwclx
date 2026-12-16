@@ -1,48 +1,78 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
-use walkdir::WalkDir;
 
 use crate::size::{dir_size, human};
 use crate::target::{Clean, Ctx, Scan, Target};
 
 pub struct Builds;
 
-fn artifact_dirs(root: &Path) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = Vec::new();
-    // never delete the build output the running binary lives in
-    let current_exe = std::env::current_exe().ok();
+fn is_running_output(exe: Option<&Path>, exe_canon: Option<&Path>, path: &Path) -> bool {
+    exe.is_some_and(|exe| exe.starts_with(path))
+        || exe_canon.is_some_and(|exe| exe.starts_with(path))
+}
 
-    for entry in WalkDir::new(root)
-        .max_depth(7)
-        .follow_links(false)
-        .into_iter()
-        .filter_map(|entry| entry.ok())
-    {
-        if !entry.file_type().is_dir() {
+fn collect(
+    root: &Path,
+    depth: usize,
+    exe: Option<&Path>,
+    exe_canon: Option<&Path>,
+    found: &mut BTreeSet<PathBuf>,
+) {
+    if depth > 7 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if !file_type.is_dir() {
             continue;
         }
-        if found.iter().any(|dir| entry.path().starts_with(dir)) {
+
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with('.') {
             continue;
         }
 
-        let name = entry.file_name().to_string_lossy();
-        let parent = entry.path().parent().unwrap_or(Path::new(""));
-        let is_target = name == "target" && parent.join("Cargo.toml").exists();
-        let is_node_modules = name == "node_modules" && parent.join("package.json").exists();
+        let path = entry.path();
+        let is_target = name == "target" && root.join("Cargo.toml").is_file();
+        let is_node_modules = name == "node_modules" && root.join("package.json").is_file();
 
         if is_target || is_node_modules {
-            if is_target
-                && let Some(exe) = &current_exe
-                && exe.starts_with(entry.path())
-            {
+            if is_target && is_running_output(exe, exe_canon, &path) {
                 continue;
             }
-            found.push(entry.path().to_path_buf());
+            found.insert(path);
+            continue;
+        }
+
+        if name == "node_modules" {
+            continue;
+        }
+        collect(&path, depth + 1, exe, exe_canon, found);
+    }
+}
+
+fn artifact_dirs(ctx: &Ctx) -> Vec<PathBuf> {
+    // never delete the build output the running binary lives in
+    let exe = std::env::current_exe().ok();
+    let exe_canon = exe.as_deref().and_then(|path| path.canonicalize().ok());
+    let mut found = BTreeSet::new();
+
+    for root in &ctx.roots {
+        if root.is_dir() {
+            collect(root, 1, exe.as_deref(), exe_canon.as_deref(), &mut found);
         }
     }
 
-    found
+    found.into_iter().collect()
 }
 
 impl Target for Builds {
@@ -62,18 +92,13 @@ impl Target for Builds {
         let mut total = 0;
         let mut entries: Vec<(u64, String)> = Vec::new();
 
-        for root in &ctx.roots {
-            if !root.exists() {
+        for dir in artifact_dirs(ctx) {
+            let size = dir_size(&dir);
+            if size == 0 {
                 continue;
             }
-            for dir in artifact_dirs(root) {
-                let size = dir_size(&dir);
-                if size == 0 {
-                    continue;
-                }
-                total += size;
-                entries.push((size, format!("{}: {}", dir.display(), human(size))));
-            }
+            total += size;
+            entries.push((size, format!("{}: {}", ctx.display_path(&dir), human(size))));
         }
 
         entries.sort_by_key(|entry| std::cmp::Reverse(entry.0));
@@ -87,18 +112,15 @@ impl Target for Builds {
         let before = self.scan(ctx)?.bytes;
         let mut actions = Vec::new();
 
-        for root in &ctx.roots {
-            if !root.exists() {
+        for dir in artifact_dirs(ctx) {
+            let label = ctx.display_path(&dir);
+            if !apply {
+                actions.push(format!("would remove {label}"));
                 continue;
             }
-            for dir in artifact_dirs(root) {
-                if apply {
-                    if std::fs::remove_dir_all(&dir).is_ok() {
-                        actions.push(format!("removed {}", dir.display()));
-                    }
-                } else {
-                    actions.push(format!("would remove {}", dir.display()));
-                }
+            match std::fs::remove_dir_all(&dir) {
+                Ok(()) => actions.push(format!("removed {label}")),
+                Err(error) => actions.push(format!("failed to remove {label}: {error}")),
             }
         }
 

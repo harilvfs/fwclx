@@ -14,6 +14,7 @@ const ARCH_CACHE: &str = "/var/cache/pacman/pkg";
 
 fn termux_prefix() -> PathBuf {
     std::env::var_os("PREFIX")
+        .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/data/data/com.termux/files/usr"))
 }
@@ -22,9 +23,11 @@ fn cache_paths(distro: &Distro) -> Vec<PathBuf> {
     match distro.family {
         Family::Arch => vec![PathBuf::from(ARCH_CACHE)],
         Family::Debian => vec![PathBuf::from("/var/cache/apt/archives")],
-        Family::Fedora => {
-            vec![PathBuf::from("/var/cache/dnf"), PathBuf::from("/var/cache/libdnf5")]
-        }
+        Family::Fedora => vec![
+            PathBuf::from("/var/cache/dnf"),
+            PathBuf::from("/var/cache/libdnf5"),
+            PathBuf::from("/var/cache/yum"),
+        ],
         Family::Suse => vec![PathBuf::from("/var/cache/zypp")],
         Family::Alpine => vec![PathBuf::from("/var/cache/apk")],
         Family::Void => vec![PathBuf::from("/var/cache/xbps")],
@@ -124,36 +127,38 @@ fn clean_commands(distro: &Distro) -> Vec<Vec<&'static str>> {
         Family::Arch if has("paccache") => {
             vec![vec!["paccache", "-rk1"], vec!["paccache", "-ruk0"]]
         }
-        Family::Arch => vec![vec!["pacman", "-Sc", "--noconfirm"]],
-        Family::Debian => vec![vec!["apt-get", "clean"]],
-        Family::Fedora => vec![vec!["dnf", "clean", "all"]],
-        Family::Suse => vec![vec!["zypper", "clean", "-a"]],
-        Family::Alpine => vec![vec!["apk", "cache", "clean"]],
-        Family::Void => vec![vec!["xbps-remove", "-O"]],
+        Family::Arch if has("pacman") => vec![vec!["pacman", "-Sc", "--noconfirm"]],
+        Family::Debian if has("apt-get") => vec![vec!["apt-get", "clean"]],
+        Family::Debian if has("apt") => vec![vec!["apt", "clean"]],
+        Family::Fedora if has("dnf") => vec![vec!["dnf", "clean", "all"]],
+        Family::Fedora if has("yum") => vec![vec!["yum", "clean", "all"]],
+        Family::Suse if has("zypper") => vec![vec!["zypper", "clean", "-a"]],
+        Family::Alpine if has("apk") => vec![vec!["apk", "cache", "clean"]],
+        Family::Void if has("xbps-remove") => vec![vec!["xbps-remove", "-O"]],
         Family::Gentoo => {
             let mut commands = Vec::new();
             if has("eclean-dist") {
                 commands.push(vec!["eclean-dist", "-d"]);
-            } else if Path::new("/var/cache/distfiles").exists() {
+            } else if has("find") && Path::new("/var/cache/distfiles").is_dir() {
                 commands.push(vec!["find", "/var/cache/distfiles", "-mindepth", "1", "-delete"]);
             }
             if has("eclean-pkg") {
                 commands.push(vec!["eclean-pkg", "-d"]);
-            } else if Path::new("/var/cache/binpkgs").exists() {
+            } else if has("find") && Path::new("/var/cache/binpkgs").is_dir() {
                 commands.push(vec!["find", "/var/cache/binpkgs", "-mindepth", "1", "-delete"]);
             }
             commands
         }
-        Family::Solus => vec![vec!["eopkg", "delete-cache"]],
-        Family::Slackware => vec![vec!["slackpkg", "clean"]],
-        Family::Mageia => vec![vec!["urpmi", "--clean"]],
+        Family::Solus if has("eopkg") => vec![vec!["eopkg", "delete-cache"]],
+        Family::Slackware if has("slackpkg") => vec![vec!["slackpkg", "clean"]],
+        Family::Mageia if has("urpmi") => vec![vec!["urpmi", "--clean"]],
         Family::Termux if has("pkg") => vec![vec!["pkg", "clean"]],
-        Family::Termux => vec![vec!["apt-get", "clean"]],
-        Family::FreeBsd => vec![vec!["pkg", "clean", "-a", "-y"]],
-        Family::NetBsd => vec![vec!["pkgin", "clean"]],
-        Family::Nix => vec![vec!["nix-store", "--gc"]],
-        Family::Guix => vec![vec!["guix", "gc"]],
-        Family::OpenBsd | Family::Other => Vec::new(),
+        Family::Termux if has("apt-get") => vec![vec!["apt-get", "clean"]],
+        Family::FreeBsd if has("pkg") => vec![vec!["pkg", "clean", "-a", "-y"]],
+        Family::NetBsd if has("pkgin") => vec![vec!["pkgin", "clean"]],
+        Family::Nix if has("nix-store") => vec![vec!["nix-store", "--gc"]],
+        Family::Guix if has("guix") => vec![vec!["guix", "gc"]],
+        _ => Vec::new(),
     }
 }
 
@@ -182,7 +187,7 @@ fn error_message(ctx: &Ctx) -> String {
     match ctx.distro.family {
         Family::OpenBsd => "OpenBSD does not keep a persistent package cache".into(),
         Family::Other => "no supported package manager found".into(),
-        _ => "no supported package cache found".into(),
+        _ => "no supported package cache or cleanup command found".into(),
     }
 }
 
@@ -222,11 +227,11 @@ impl Target for PkgCache {
                     "nix-store",
                     &["--gc", "--print-dead"],
                     "/nix/store/",
-                    "/nix/store",
+                    "nix store",
                 ));
             }
             Family::Guix => {
-                return Ok(dead_scan("guix", &["gc", "--list-dead"], "/gnu/store/", "/gnu/store"));
+                return Ok(dead_scan("guix", &["gc", "--list-dead"], "/gnu/store/", "guix store"));
             }
             Family::OpenBsd => {
                 return Ok(Scan {
@@ -240,7 +245,7 @@ impl Target for PkgCache {
         let mut bytes = 0;
         let mut details = Vec::new();
         for path in cache_paths(&ctx.distro) {
-            if path.exists() {
+            if path.is_dir() {
                 let size = dir_size(&path);
                 bytes += size;
                 details.push(format!("{}: {}", path.display(), human(size)));
@@ -260,8 +265,12 @@ impl Target for PkgCache {
         let mut actions = Vec::new();
 
         if !apply {
-            for command in &commands {
-                actions.push(format!("would run: {}{}", prefix_label(ctx), command.join(" ")));
+            if ctx.distro.family != Family::Termux && root_prefix().is_none() {
+                actions.push("skipped: no sudo or doas available".into());
+            } else {
+                for command in &commands {
+                    actions.push(format!("would run: {}{}", prefix_label(ctx), command.join(" ")));
+                }
             }
             if ctx.distro.family == Family::Arch {
                 actions.push(format!("would remove {ARCH_CACHE}/download-*"));

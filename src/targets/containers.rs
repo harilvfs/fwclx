@@ -2,7 +2,6 @@ use anyhow::Result;
 
 use crate::target::{Clean, Ctx, Scan, Target, run_capture};
 
-// report only, storage holds distrobox boxes
 pub struct Containers;
 
 impl Target for Containers {

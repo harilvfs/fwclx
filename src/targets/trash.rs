@@ -8,11 +8,7 @@ use crate::target::{Clean, Ctx, Scan, Target};
 pub struct Trash;
 
 fn dirs(ctx: &Ctx) -> Vec<PathBuf> {
-    vec![
-        ctx.home.join(".local/share/Trash/files"),
-        ctx.home.join(".local/share/Trash/info"),
-        ctx.home.join(".Trash"),
-    ]
+    vec![ctx.data.join("Trash/files"), ctx.data.join("Trash/info"), ctx.home.join(".Trash")]
 }
 
 impl Target for Trash {
@@ -33,10 +29,10 @@ impl Target for Trash {
         let mut details = Vec::new();
 
         for dir in dirs(ctx) {
-            if dir.exists() {
+            if dir.is_dir() {
                 let size = dir_size(&dir);
                 bytes += size;
-                details.push(format!("{}: {}", dir.display(), human(size)));
+                details.push(format!("{}: {}", ctx.display_path(&dir), human(size)));
             }
         }
 
@@ -66,6 +62,7 @@ impl Target for Trash {
             }
         }
 
-        Ok(Clean { freed: before, actions: vec!["emptied trash".into()] })
+        let freed = before.saturating_sub(self.scan(ctx)?.bytes);
+        Ok(Clean { freed, actions: vec!["emptied trash".into()] })
     }
 }

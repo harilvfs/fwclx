@@ -1,25 +1,47 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use anyhow::Result;
 
 use crate::size::{dir_size, human};
 use crate::target::{Clean, Ctx, Scan, Target};
+use crate::targets::browser;
 
-const RELATIVE: &[&str] = &[
-    ".cache/yay",
-    ".cache/git-cliff-core",
-    ".cache/ms-playwright",
-    ".cache/rod",
-    ".cache/pip",
-    ".cache/node-gyp",
-    ".cache/uv",
-    ".cache/npm",
-    ".cache/pnpm",
-    ".cache/go-build",
-    ".cache/thumbnails",
-    ".cache/mesa_shader_cache",
-    ".npm/_cacache",
-    ".bun/install/cache",
-    ".gradle/caches",
-];
+fn overlaps_browser_cache(path: &Path, browser_caches: &[PathBuf]) -> bool {
+    browser_caches.iter().any(|cache| cache == path || cache.starts_with(path))
+}
+
+fn entries(ctx: &Ctx) -> Vec<PathBuf> {
+    let browser_caches = browser::cache_paths(ctx);
+    let Ok(read) = fs::read_dir(&ctx.cache) else {
+        return Vec::new();
+    };
+
+    let mut paths = Vec::new();
+    for entry in read.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_symlink() || !(file_type.is_dir() || file_type.is_file()) {
+            continue;
+        }
+        let path = entry.path();
+        if overlaps_browser_cache(&path, &browser_caches) {
+            continue;
+        }
+        paths.push(path);
+    }
+    paths.sort();
+    paths
+}
+
+fn path_size(path: &Path) -> u64 {
+    if path.is_dir() {
+        dir_size(path)
+    } else {
+        fs::metadata(path).map(|meta| meta.len()).unwrap_or(0)
+    }
+}
 
 pub struct Caches;
 
@@ -29,24 +51,21 @@ impl Target for Caches {
     }
 
     fn name(&self) -> &'static str {
-        "User & dev caches"
+        "User caches"
     }
 
     fn description(&self) -> &'static str {
-        "Regenerable caches (yay, npm, bun, gradle, pip, playwright, ...)"
+        "User cache entries under XDG_CACHE_HOME (browser caches are handled by the opt-in browser target)"
     }
 
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let mut bytes = 0;
         let mut details = Vec::new();
-        for relative in RELATIVE {
-            let path = ctx.home.join(relative);
-            if path.exists() {
-                let size = dir_size(&path);
-                if size > 0 {
-                    details.push(format!("{relative}: {}", human(size)));
-                }
+        for path in entries(ctx) {
+            let size = path_size(&path);
+            if size > 0 {
                 bytes += size;
+                details.push(format!("{}: {}", ctx.display_path(&path), human(size)));
             }
         }
         Ok(Scan { bytes, details })
@@ -56,21 +75,36 @@ impl Target for Caches {
         let before = self.scan(ctx)?.bytes;
         let mut actions = Vec::new();
 
-        for relative in RELATIVE {
-            let path = ctx.home.join(relative);
-            if !path.exists() {
+        for path in entries(ctx) {
+            let label = ctx.display_path(&path);
+            if !apply {
+                actions.push(format!("would remove {label}"));
                 continue;
             }
-            if apply {
-                if std::fs::remove_dir_all(&path).is_ok() {
-                    actions.push(format!("removed {relative}"));
-                }
-            } else {
-                actions.push(format!("would remove {relative}"));
+            let result =
+                if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+            match result {
+                Ok(()) => actions.push(format!("removed {label}")),
+                Err(error) => actions.push(format!("failed to remove {label}: {error}")),
             }
         }
 
         let freed = if apply { before.saturating_sub(self.scan(ctx)?.bytes) } else { before };
         Ok(Clean { freed, actions })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn skips_entries_that_contain_browser_caches() {
+        let root = Path::new("/home/user/.cache");
+        let browser_caches = vec![root.join("example/cache"), root.join("example-browser")];
+        assert!(overlaps_browser_cache(&root.join("example"), &browser_caches));
+        assert!(overlaps_browser_cache(&root.join("example/cache"), &browser_caches));
+        assert!(overlaps_browser_cache(&root.join("example-browser"), &browser_caches));
+        assert!(!overlaps_browser_cache(&root.join("other"), &browser_caches));
     }
 }

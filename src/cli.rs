@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -28,55 +29,99 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// List available cleanup targets
+    /// list available cleanup targets
     Targets,
-    /// Scan and show reclaimable space
+    /// scan and show reclaimable space
     Scan {
-        /// Only scan these target ids (default: all safe targets)
+        /// only scan these target ids (default: all safe targets)
         targets: Vec<String>,
-        /// Output JSON
+        /// output JSON
         #[arg(long)]
         json:    bool,
-        /// Extra project roots to scan for build artifacts
+        /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
         roots:   Vec<PathBuf>,
     },
-    /// Clean selected targets (dry-run unless --apply)
+    /// clean selected targets (dry-run unless --apply)
     Clean {
-        /// Target ids (default: all safe targets)
+        /// target ids (default: all safe targets)
         targets: Vec<String>,
-        /// Actually delete data
+        /// actually delete data
         #[arg(long)]
         apply:   bool,
-        /// Skip the confirmation prompt
+        /// skip the confirmation prompt
         #[arg(long, short = 'y')]
         yes:     bool,
-        /// Extra project roots to scan for build artifacts
+        /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
         roots:   Vec<PathBuf>,
     },
-    /// Browse targets in a TUI
+    /// browse targets in a TUI
     Tui {
-        /// Extra project roots to scan for build artifacts
+        /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
         roots: Vec<PathBuf>,
     },
 }
 
-fn context(roots: Vec<PathBuf>) -> target::Ctx {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
+fn env_home(var: &str, home: &Path, fallback: &str) -> PathBuf {
+    std::env::var_os(var)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(fallback))
+}
 
-    let mut all_roots = roots;
-    if all_roots.is_empty() {
-        for candidate in ["Documents/GitHub", "Projects", "src", "dev"] {
-            let path = home.join(candidate);
-            if path.exists() {
-                all_roots.push(path);
-            }
-        }
+fn xdg_home(var: &str, home: &Path, fallback: &str) -> PathBuf {
+    std::env::var_os(var)
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| home.join(fallback))
+}
+
+fn default_roots(home: &Path) -> Vec<PathBuf> {
+    const CANDIDATES: &[&str] =
+        &["Projects", "projects", "src", "dev", "code", "repos", "workspace", "git", "Development"];
+
+    let mut roots: Vec<PathBuf> =
+        CANDIDATES.iter().map(|name| home.join(name)).filter(|path| path.is_dir()).collect();
+
+    if let Ok(cwd) = std::env::current_dir()
+        && cwd != home
+        && cwd != Path::new("/")
+        && !roots.iter().any(|root| cwd.starts_with(root) || root.starts_with(&cwd))
+    {
+        roots.push(cwd);
     }
 
-    target::Ctx { distro: Distro::detect(), home, roots: all_roots }
+    roots
+}
+
+fn context(roots: Vec<PathBuf>) -> target::Ctx {
+    let home = std::env::var_os("HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"));
+
+    let cache = xdg_home("XDG_CACHE_HOME", &home, ".cache");
+    let config = xdg_home("XDG_CONFIG_HOME", &home, ".config");
+    let data = xdg_home("XDG_DATA_HOME", &home, ".local/share");
+    let cargo = env_home("CARGO_HOME", &home, ".cargo");
+    let rustup = env_home("RUSTUP_HOME", &home, ".rustup");
+
+    let mut all_roots = if roots.is_empty() { default_roots(&home) } else { roots };
+    let mut seen = HashSet::new();
+    all_roots.retain(|path| seen.insert(path.clone()));
+
+    target::Ctx {
+        distro: Distro::detect(),
+        home,
+        cache,
+        config,
+        data,
+        cargo,
+        rustup,
+        roots: all_roots,
+    }
 }
 
 fn select(ids: &[String]) -> Result<Vec<Box<dyn Target>>> {

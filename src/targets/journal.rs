@@ -28,11 +28,15 @@ impl Target for Journal {
     }
 
     fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
+        if !has("journalctl") {
+            return Ok(Scan::default());
+        }
+
         let mut bytes = 0;
         let mut details = Vec::new();
         for path in ["/var/log/journal", "/run/log/journal"] {
             let path = Path::new(path);
-            if path.exists() {
+            if path.is_dir() {
                 let size = dir_size(path);
                 bytes += size;
                 details.push(format!("{}: {}", path.display(), human(size)));
@@ -40,13 +44,8 @@ impl Target for Journal {
         }
 
         let reclaimable = bytes.saturating_sub(KEEP);
-        Ok(Scan {
-            bytes:   reclaimable,
-            details: {
-                details.push(format!("reclaimable (keeps 200 MiB): {}", human(reclaimable)));
-                details
-            },
-        })
+        details.push(format!("reclaimable (keeps 200 MiB): {}", human(reclaimable)));
+        Ok(Scan { bytes: reclaimable, details })
     }
 
     fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
@@ -73,11 +72,15 @@ impl Target for Journal {
                 actions: vec!["skipped: no sudo or doas available".into()],
             });
         };
+        let Some(mut vacuum) = privilege_command("journalctl") else {
+            return Ok(Clean {
+                freed:   0,
+                actions: vec!["skipped: no sudo or doas available".into()],
+            });
+        };
+
         let rotate_status = rotate.arg("--rotate").status()?;
-        let vacuum_status = privilege_command("journalctl")
-            .expect("privilege command available")
-            .args(["--vacuum-size=200M"])
-            .status()?;
+        let vacuum_status = vacuum.arg("--vacuum-size=200M").status()?;
         let after = self.scan(ctx)?.bytes;
         Ok(Clean {
             freed:   before.saturating_sub(after),
