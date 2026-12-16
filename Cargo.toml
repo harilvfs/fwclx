@@ -17,4 +17,4 @@ ratatui = { version = "0.30.2", default-features = false, features = ["crossterm
 serde_json = "1"
 tui-term = { version = "0.3.4", default-features = false }
 vt100-ctt = "0.17.1"
-walkdir = "2"
+walkdir = "3"
