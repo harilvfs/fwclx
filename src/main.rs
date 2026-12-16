@@ -2,6 +2,7 @@ mod clean;
 mod cli;
 mod distro;
 mod pty;
+mod setup;
 mod size;
 mod target;
 mod targets;

@@ -6,7 +6,7 @@ use clap::{Parser, Subcommand};
 
 use crate::distro::Distro;
 use crate::target::{self, Target};
-use crate::{clean, size, targets, theme, tui};
+use crate::{clean, setup, size, targets, theme, tui};
 
 #[derive(Parser)]
 #[command(
@@ -61,6 +61,17 @@ pub enum Command {
         /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
         roots: Vec<PathBuf>,
+    },
+    /// install shell completions and a desktop entry
+    Setup {
+        /// preview what would be installed without writing files
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// generate shell completions
+    Completions {
+        /// shell to generate completions for
+        shell: clap_complete::Shell,
     },
 }
 
@@ -220,5 +231,7 @@ pub fn run(cli: Cli) -> Result<()> {
             let ctx = context(roots);
             tui::run(&ctx)
         }
+        Command::Setup { dry_run } => setup::run_setup(dry_run),
+        Command::Completions { shell } => setup::run_completions(shell),
     }
 }

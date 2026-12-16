@@ -23,6 +23,9 @@ fwclx clean caches builds -y --apply
 fwclx tui                     # open the interactive browser
 fwclx --set-theme dracula     # save a default TUI theme
 fwclx --set-theme default     # reset to Catppuccin Mocha
+fwclx setup                   # install shell completions and desktop entry
+fwclx setup --dry-run         # preview setup paths
+fwclx completions bash        # print completion script to stdout
 ```
 
 Add extra project roots when scanning for build artifacts:
@@ -140,12 +143,24 @@ fwclx --set-theme nord
 fwclx --set-theme default
 ```
 
+## Shell completions and desktop entry
+
+Run `fwclx setup` to install bash, zsh, and fish completions plus a desktop
+entry for the TUI. Use `fwclx setup --dry-run` to preview the paths without
+writing files, or `fwclx completions <shell>` to print a completion script to
+stdout.
+
+As root, setup writes under `/usr/share`. Otherwise it uses `XDG_DATA_HOME`
+or `~/.local/share`. On Termux, completions go under `$PREFIX` and the desktop
+entry is skipped.
+
 ## Development
 
 fwclx is written in Rust. To build and install it from source:
 
 ```sh
 cargo install --path .
+fwclx setup
 ```
 
 Or run it directly from the repository:
