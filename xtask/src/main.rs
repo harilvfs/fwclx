@@ -8,9 +8,10 @@ Usage: cargo xtask <COMMAND>
 Commands:
   ci       Run all CI checks
   fmt      Format the code
-  clippy   Run clippy with warnings denied
-  test     Run tests
-  typos    Check for spelling mistakes
+  clippy    Run clippy with warnings denied
+  manpages  Generate the man page under man/
+  test      Run tests
+  typos     Check for spelling mistakes
 ";
 
 fn main() -> Result<()> {
@@ -38,6 +39,14 @@ fn main() -> Result<()> {
         }
         "clippy" => {
             cmd!(sh, "cargo clippy --workspace --all-targets --locked -- -D warnings").run()?;
+            Ok(())
+        }
+        "manpages" | "man" => {
+            sh.create_dir("man")?;
+            let path = sh.current_dir().join("man/fwclx.1");
+            let content = fwclx::setup::render_man_page()?;
+            std::fs::write(&path, content)?;
+            println!("man page generated at {}", path.display());
             Ok(())
         }
         "test" => {

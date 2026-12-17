@@ -6,13 +6,13 @@ use clap::{Parser, Subcommand};
 
 use crate::distro::Distro;
 use crate::target::{self, Target};
-use crate::{clean, setup, size, targets, theme, tui};
+use crate::{clean, setup, size, targets, theme, tui, update};
 
 #[derive(Parser)]
 #[command(
     name = "fwclx",
     version,
-    about = "Cross-distribution Linux cleanup tool",
+    about = "Cross-distribution cleanup tool",
     arg_required_else_help = true
 )]
 pub struct Cli {
@@ -62,7 +62,7 @@ pub enum Command {
         #[arg(long = "root")]
         roots: Vec<PathBuf>,
     },
-    /// install shell completions and a desktop entry
+    /// install shell completions, man page, and desktop entry
     Setup {
         /// preview what would be installed without writing files
         #[arg(long)]
@@ -73,6 +73,8 @@ pub enum Command {
         /// shell to generate completions for
         shell: clap_complete::Shell,
     },
+    /// update fwclx using its detected install method
+    Update,
     /// remove installed fwclx files
     Uninstall {
         /// preview what would be removed without deleting files
@@ -258,6 +260,7 @@ pub fn run(cli: Cli) -> Result<()> {
         }
         Command::Setup { dry_run } => setup::run_setup(dry_run),
         Command::Completions { shell } => setup::run_completions(shell),
+        Command::Update => update::run_update(),
         Command::Uninstall { dry_run, yes, keep_config } => {
             setup::run_uninstall(dry_run, yes, keep_config)
         }

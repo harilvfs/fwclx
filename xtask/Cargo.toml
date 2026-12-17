@@ -7,5 +7,6 @@ publish = false
 
 [dependencies]
 anyhow = "1"
+fwclx = { path = ".." }
 pico-args = "0.5"
 xshell = "0.2"

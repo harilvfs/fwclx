@@ -2,8 +2,19 @@
 name = "fwclx"
 version = "1.0.0"
 edition = "2024"
-description = "Cross-distribution Linux cleanup CLI and TUI"
+description = "Cross-distribution cleanup CLI and TUI"
 license = "MIT"
+repository = "https://github.com/harilvfs/fwclx"
+homepage = "https://harilvfs.github.io/fwclx"
+readme = "README.md"
+keywords = ["cleanup", "cache", "disk", "tui", "linux"]
+categories = ["command-line-utilities"]
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }{ archive-suffix }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "bin"
+disabled-strategies = ["quick-install", "compile"]
 
 [workspace]
 members = ["xtask"]
@@ -12,12 +23,15 @@ members = ["xtask"]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 clap_complete = "4"
+clap_mangen = "0.3"
 crossterm = "0.29"
 libc = "0.2"
 portable-pty = "0.9.0"
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
 serde_json = "1"
+sha2 = "0.10"
 toml = "1"
 tui-term = { version = "0.3.4", default-features = false }
+ureq = "3.6"
 vt100-ctt = "0.17.1"
 walkdir = "3"

@@ -82,6 +82,58 @@ fn applications_dir() -> PathBuf {
     share_dir().join("applications")
 }
 
+fn man_dir() -> PathBuf {
+    if is_termux() { termux_prefix().join("share/man/man1") } else { share_dir().join("man/man1") }
+}
+
+pub fn render_man_page() -> Result<String> {
+    let cmd = Cli::command().name("fwclx");
+    let date = std::process::Command::new("date")
+        .arg("+%B %d, %Y")
+        .output()
+        .ok()
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "unknown".to_string());
+
+    let man = clap_mangen::Man::new(cmd.clone())
+        .title("fwclx")
+        .section("1")
+        .date(date)
+        .source("fwclx")
+        .manual("fwclx");
+
+    let mut buf = Vec::new();
+    man.render(&mut buf)?;
+    let mut content =
+        String::from_utf8(buf).map_err(|error| anyhow::anyhow!("man page UTF-8 error: {error}"))?;
+
+    for sub in cmd.get_subcommands() {
+        let name = sub.get_name();
+        let escaped = name.replace('-', "\\-");
+        let old = format!("fwclx\\-{escaped}(1)");
+        let new = format!("\\fB{name}\\fR");
+        content = content.replace(&old, &new);
+    }
+    content = content.replace("fwclx\\-help(1)", "\\fBhelp\\fR");
+
+    content.push_str(
+        r#".SH DOCUMENTATION
+Documentation and source code are available at:
+.br
+https://github.com/harilvfs/fwclx
+
+.SH REPORTING BUGS
+Report issues at:
+.br
+https://github.com/harilvfs/fwclx/issues
+"#,
+    );
+
+    Ok(content)
+}
+
 fn write_file(path: &Path, content: &[u8], dry_run: bool) -> Result<()> {
     if dry_run {
         return Ok(());
@@ -184,6 +236,7 @@ fn uninstall_entries(keep_config: bool) -> Vec<Removal> {
             share.join("fish/vendor_completions.d/fwclx.fish"),
         );
         add_existing(&mut entries, "desktop entry", share.join("applications/fwclx.desktop"));
+        add_existing(&mut entries, "man page", share.join("man/man1/fwclx.1"));
     }
     if !keep_config {
         for dir in config_dirs() {
@@ -286,6 +339,11 @@ pub fn run_setup(dry_run: bool) -> Result<()> {
     write_file(&fish_path, &fish, dry_run)?;
     installed.push(("fish completions", fish_path));
 
+    let man_path = man_dir().join("fwclx.1");
+    let man = render_man_page()?;
+    write_file(&man_path, man.as_bytes(), dry_run)?;
+    installed.push(("man page", man_path));
+
     if !is_termux() {
         let desktop_path = applications_dir().join("fwclx.desktop");
         write_file(&desktop_path, DESKTOP_FILE.as_bytes(), dry_run)?;
@@ -342,5 +400,14 @@ mod tests {
         let output = String::from_utf8(output).unwrap();
         assert!(output.contains("fwclx"));
         assert!(output.contains("setup"));
+    }
+
+    #[test]
+    fn renders_man_page() {
+        let page = render_man_page().unwrap();
+        assert!(page.contains(".TH fwclx 1"));
+        assert!(page.contains("\\fBsetup\\fR"));
+        assert!(page.contains("\\fBupdate\\fR"));
+        assert!(page.contains("https://github.com/harilvfs/fwclx"));
     }
 }

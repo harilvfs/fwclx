@@ -1,20 +1,46 @@
 # fwclx
 
-Cross-distribution Linux cleanup CLI with a mouse-driven TUI and a built-in
+Cross-distribution cleanup CLI with a mouse-driven TUI and a built-in
 popup terminal.
 
 fwclx scans common locations where reclaimable space builds up and reports how
 much each area uses. **Nothing is deleted unless you pass `--apply`** or confirm
 inside the TUI, and destructive actions ask for confirmation first.
 
-It is designed for Linux distributions, Termux, and BSD systems. Cleanup paths
-are discovered from the current user, installed tools, and detected
-distribution instead of assuming a fixed setup.
+It is designed for Linux distributions and Termux. Cleanup paths are discovered
+from the current user, installed tools, and detected distribution instead of
+assuming a fixed setup.
 
 > [!WARNING]
 > fwclx is at a very early stage and has not been tested on every distribution.
 > Take early releases with a pinch of salt, and open an issue if anything
 > breaks or fails.
+
+## Installation
+
+Linux and Termux release binaries are published with SHA-256 checksums:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/harilvfs/fwclx/main/install.sh | sh
+fwclx setup
+```
+
+Set `FWCLX_VERSION` to install a specific release tag, for example
+`FWCLX_VERSION=v1.0.0`. The script installs to `/usr/local/bin` using `sudo` or
+`doas`, falls back to `~/.local/bin` when neither is available, and uses
+`$PREFIX/bin` on Termux.
+
+On other systems, install with Cargo:
+
+```sh
+cargo install fwclx
+```
+
+The crate also supports cargo-binstall:
+
+```sh
+cargo binstall fwclx
+```
 
 ## Usage
 
@@ -28,9 +54,10 @@ fwclx clean caches builds -y --apply
 fwclx tui                     # open the interactive browser
 fwclx --set-theme dracula     # save a default TUI theme
 fwclx --set-theme default     # reset to Catppuccin Mocha
-fwclx setup                   # install shell completions and desktop entry
+fwclx setup                   # install shell completions, man page, and desktop entry
 fwclx setup --dry-run         # preview setup paths
 fwclx completions bash        # print completion script to stdout
+fwclx update                  # update using the detected install method
 fwclx uninstall               # remove installed fwclx files after confirmation
 fwclx uninstall --dry-run     # preview what uninstall would remove
 ```
@@ -109,9 +136,9 @@ folders such as `~/Projects`, `~/src`, `~/dev`, `~/code`, and `~/repos`.
 | Slackware | slackpkg | `/var/cache/packages` |
 | Mageia / PCLinuxOS / ROSA / OpenMandriva | urpmi | `/var/cache/urpmi/rpms` |
 | Termux | pkg or apt-get | `$PREFIX/var/cache/apt/archives` |
-| FreeBSD / DragonFly / GhostBSD | pkg | `/var/cache/pkg` |
-| NetBSD | pkgin | `/var/db/pkgin/cache` |
-| OpenBSD | none | OpenBSD does not keep a persistent package cache |
+| FreeBSD / DragonFly / GhostBSD (not tested) | pkg | `/var/cache/pkg` |
+| NetBSD (not tested) | pkgin | `/var/db/pkgin/cache` |
+| OpenBSD (not tested) | none | OpenBSD does not keep a persistent package cache |
 
 Privileged actions run directly as root, or through `sudo` or `doas` when
 available. Termux commands run as the user without root.
@@ -121,6 +148,9 @@ tools or paths exist: journal, user-journal, logs, user-logs, caches,
 dev-caches, tool-caches, cargo, rustup-tmp, builds, test-caches, toolchains,
 flatpak, flatpak-apps, snap, trash, tmp, browser, containers, leftovers,
 ostree, and custom.
+
+Release binaries currently target Linux (musl) and Termux. Other systems can
+build from source with Cargo.
 
 ## Custom paths
 
@@ -192,22 +222,30 @@ fwclx --set-theme nord
 fwclx --set-theme default
 ```
 
-## Shell completions and desktop entry
+## Shell completions, man page, and desktop entry
 
-Run `fwclx setup` to install bash, zsh, and fish completions plus a desktop
-entry for the TUI. Use `fwclx setup --dry-run` to preview the paths without
-writing files, or `fwclx completions <shell>` to print a completion script to
-stdout.
+Run `fwclx setup` to install bash, zsh, and fish completions, the `fwclx(1)`
+man page, and a desktop entry for the TUI. Use `fwclx setup --dry-run` to
+preview the paths without writing files, or `fwclx completions <shell>` to print
+a completion script to stdout.
 
 As root, setup writes under `/usr/share`. Otherwise it uses `XDG_DATA_HOME`
-or `~/.local/share`. On Termux, completions go under `$PREFIX` and the desktop
-entry is skipped.
+or `~/.local/share`. On Termux, files go under `$PREFIX` and the desktop entry
+is skipped. Once installed, view the manual with `man fwclx`.
+
+## Updating
+
+Run `fwclx update` to update an existing installation. It checks where the
+running binary is installed and uses `cargo binstall` when cargo-binstall is
+available, falls back to `cargo install`, and otherwise downloads the latest
+Linux or Termux release directly over HTTPS, verifies its SHA-256 checksum, and
+replaces the running binary using `sudo` or `doas` when needed.
 
 ## Uninstall
 
 Run `fwclx uninstall` to remove the binary from `/usr/local/bin`, `~/.cargo/bin`,
-`~/.local/bin`, or `$PREFIX/bin` on Termux, along with shell completions and
-the desktop entry. It also removes the fwclx config directory.
+`~/.local/bin`, or `$PREFIX/bin` on Termux, along with shell completions, the
+man page, and the desktop entry. It also removes the fwclx config directory.
 
 Use `fwclx uninstall --dry-run` to preview without deleting anything, `--yes`
 to skip confirmation, or `--keep-config` to keep `~/.config/fwclx`. Removal from
@@ -231,12 +269,16 @@ cargo run --release -- --help
 Run the project checks with:
 
 ```sh
-cargo xtask ci       # fmt check, clippy, tests, cargo deny, taplo
-cargo xtask fmt      # format the code
-cargo xtask clippy   # clippy with warnings denied
-cargo xtask test     # run tests
-cargo xtask typos    # spellcheck
+cargo xtask ci         # fmt check, clippy, tests, cargo deny, taplo
+cargo xtask fmt        # format the code
+cargo xtask clippy     # clippy with warnings denied
+cargo xtask manpages   # generate man/fwclx.1 locally
+cargo xtask test       # run tests
+cargo xtask typos      # spellcheck
 ```
+
+Generated man pages stay untracked in `man/`. The installed copy is written by
+`fwclx setup`.
 
 CI also validates formatting, dependencies, TOML files, and spelling.
 
