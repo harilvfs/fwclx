@@ -11,6 +11,11 @@ It is designed for Linux distributions, Termux, and BSD systems. Cleanup paths
 are discovered from the current user, installed tools, and detected
 distribution instead of assuming a fixed setup.
 
+> [!WARNING]
+> fwclx is at a very early stage and has not been tested on every distribution.
+> Take early releases with a pinch of salt, and open an issue if anything
+> breaks or fails.
+
 ## Usage
 
 ```sh
