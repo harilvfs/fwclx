@@ -80,9 +80,6 @@ The [website](https://harilvfs.github.io/fwclx/) covers the
 | Slackware | slackpkg | `/var/cache/packages` |
 | Mageia / PCLinuxOS / ROSA / OpenMandriva | urpmi | `/var/cache/urpmi/rpms` |
 | Termux | pkg or apt-get | `$PREFIX/var/cache/apt/archives` |
-| FreeBSD / DragonFly / GhostBSD (not tested) | pkg | `/var/cache/pkg` |
-| NetBSD (not tested) | pkgin | `/var/db/pkgin/cache` |
-| OpenBSD (not tested) | none | OpenBSD does not keep a persistent package cache |
 
 ## License
 

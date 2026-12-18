@@ -15,9 +15,6 @@ pub enum Family {
     Slackware,
     Mageia,
     Termux,
-    FreeBsd,
-    OpenBsd,
-    NetBsd,
     Other,
 }
 
@@ -57,37 +54,16 @@ impl Distro {
         }
 
         let content = fs::read_to_string("/etc/os-release").unwrap_or_default();
-        let mut id = field(&content, "ID").to_ascii_lowercase();
+        let id = field(&content, "ID").to_ascii_lowercase();
         let like = field(&content, "ID_LIKE").to_ascii_lowercase();
         let mut pretty = field(&content, "PRETTY_NAME");
 
-        if id.is_empty() {
-            match std::env::consts::OS {
-                "android" => {
-                    return Distro {
-                        id:     "termux".into(),
-                        pretty: "Termux".into(),
-                        family: Family::Termux,
-                    };
-                }
-                "freebsd" => {
-                    id = "freebsd".into();
-                    pretty = "FreeBSD".into();
-                }
-                "dragonfly" => {
-                    id = "dragonfly".into();
-                    pretty = "DragonFly BSD".into();
-                }
-                "openbsd" => {
-                    id = "openbsd".into();
-                    pretty = "OpenBSD".into();
-                }
-                "netbsd" => {
-                    id = "netbsd".into();
-                    pretty = "NetBSD".into();
-                }
-                _ => {}
-            }
+        if id.is_empty() && std::env::consts::OS == "android" {
+            return Distro {
+                id:     "termux".into(),
+                pretty: "Termux".into(),
+                family: Family::Termux,
+            };
         }
 
         if pretty.is_empty() {
@@ -193,18 +169,6 @@ pub fn detect_family(id: &str, like: &str) -> Family {
         Family::Mageia
     } else if exact("termux") {
         Family::Termux
-    } else if exact("freebsd")
-        || exact("dragonfly")
-        || exact("ghostbsd")
-        || exact("midnightbsd")
-        || exact("trueos")
-        || exact("pcbsd")
-    {
-        Family::FreeBsd
-    } else if exact("openbsd") {
-        Family::OpenBsd
-    } else if exact("netbsd") {
-        Family::NetBsd
     } else {
         Family::Other
     }
@@ -240,11 +204,6 @@ mod tests {
             ("mageia", "", Family::Mageia),
             ("pclinuxos", "", Family::Mageia),
             ("termux", "", Family::Termux),
-            ("freebsd", "", Family::FreeBsd),
-            ("dragonfly", "", Family::FreeBsd),
-            ("ghostbsd", "freebsd", Family::FreeBsd),
-            ("openbsd", "", Family::OpenBsd),
-            ("netbsd", "", Family::NetBsd),
             ("unknown", "", Family::Other),
         ];
         for (id, like, expected) in cases {

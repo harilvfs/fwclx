@@ -61,9 +61,6 @@ body:
         - Slackware
         - Mageia / PCLinuxOS
         - Termux
-        - FreeBSD / DragonFly
-        - OpenBSD
-        - NetBSD
         - Other (please specify below)
     validations:
       required: true
@@ -73,7 +70,7 @@ body:
     attributes:
       label: "Other Distro or Platform"
       description: "If you selected Other, specify it here."
-      placeholder: "e.g. Alpine edge, GhostBSD, Bazzite"
+      placeholder: "e.g. Alpine edge, Bazzite"
     validations:
       required: false
 

@@ -28,9 +28,6 @@ body:
         - Slackware
         - Mageia / PCLinuxOS
         - Termux
-        - FreeBSD / DragonFly
-        - OpenBSD
-        - NetBSD
         - Other
     validations:
       required: true

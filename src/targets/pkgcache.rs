@@ -38,9 +38,7 @@ fn cache_paths(distro: &Distro) -> Vec<PathBuf> {
         Family::Slackware => vec![PathBuf::from("/var/cache/packages")],
         Family::Mageia => vec![PathBuf::from("/var/cache/urpmi/rpms")],
         Family::Termux => vec![termux_prefix().join("var/cache/apt/archives")],
-        Family::FreeBsd => vec![PathBuf::from("/var/cache/pkg")],
-        Family::NetBsd => vec![PathBuf::from("/var/db/pkgin/cache")],
-        Family::Nix | Family::Guix | Family::OpenBsd | Family::Other => Vec::new(),
+        Family::Nix | Family::Guix | Family::Other => Vec::new(),
     }
 }
 
@@ -154,8 +152,6 @@ fn clean_commands(distro: &Distro) -> Vec<Vec<&'static str>> {
         Family::Mageia if has("urpmi") => vec![vec!["urpmi", "--clean"]],
         Family::Termux if has("pkg") => vec![vec!["pkg", "clean"]],
         Family::Termux if has("apt-get") => vec![vec!["apt-get", "clean"]],
-        Family::FreeBsd if has("pkg") => vec![vec!["pkg", "clean", "-a", "-y"]],
-        Family::NetBsd if has("pkgin") => vec![vec!["pkgin", "clean"]],
         Family::Nix if has("nix-store") => vec![vec!["nix-store", "--gc"]],
         Family::Guix if has("guix") => vec![vec!["guix", "gc"]],
         _ => Vec::new(),
@@ -185,7 +181,6 @@ fn command_for(ctx: &Ctx, program: &str) -> Option<Command> {
 
 fn error_message(ctx: &Ctx) -> String {
     match ctx.distro.family {
-        Family::OpenBsd => "OpenBSD does not keep a persistent package cache".into(),
         Family::Other => "no supported package manager found".into(),
         _ => "no supported package cache or cleanup command found".into(),
     }
@@ -232,12 +227,6 @@ impl Target for PkgCache {
             }
             Family::Guix => {
                 return Ok(dead_scan("guix", &["gc", "--list-dead"], "/gnu/store/", "guix store"));
-            }
-            Family::OpenBsd => {
-                return Ok(Scan {
-                    bytes:   0,
-                    details: vec!["OpenBSD does not keep a persistent package cache".into()],
-                });
             }
             _ => {}
         }
