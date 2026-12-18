@@ -101,10 +101,10 @@
         </div>
 
         <ul class="hero-facts" aria-label="fwclx at a glance">
-          <li><strong>Dry run by default</strong><span>Nothing deleted without --apply</span></li>
-          <li><strong>24 built-in targets</strong><span>Package, build, log, and user caches</span></li>
-          <li><strong>9 TUI themes</strong><span>Shared by CLI and site</span></li>
-          <li><strong>MIT licensed</strong><span>Single Rust binary</span></li>
+          <li><strong>Dry run by default</strong><span>Nothing changes until you confirm</span></li>
+          <li><strong>24 built-in targets</strong><span>Packages, builds, logs, and user caches</span></li>
+          <li><strong>9 TUI themes</strong><span>Matching palettes for terminal and site</span></li>
+          <li><strong>One Rust binary</strong><span>No daemon or runtime to manage</span></li>
         </ul>
       </div>
 
@@ -705,14 +705,14 @@ cargo build --release
             <tr><td>Debian / Ubuntu / Mint / Pop!_OS / Kali / elementary / Zorin</td><td>apt</td><td><code>/var/cache/apt/archives</code></td></tr>
             <tr><td>Fedora / RHEL / CentOS / Rocky / AlmaLinux / Amazon Linux / Nobara / Bazzite</td><td>dnf</td><td><code>/var/cache/dnf</code>, <code>/var/cache/libdnf5</code></td></tr>
             <tr><td>openSUSE / SUSE</td><td>zypper</td><td><code>/var/cache/zypp</code></td></tr>
-            <tr><td>Alpine / postmarketOS / Chimera</td><td>apk</td><td><code>/var/cache/apk</code></td></tr>
-            <tr><td>Void</td><td>xbps</td><td><code>/var/cache/xbps</code></td></tr>
-            <tr><td>Gentoo / Funtoo</td><td>eclean or find</td><td><code>/var/cache/distfiles</code>, <code>/var/cache/binpkgs</code></td></tr>
-            <tr><td>NixOS</td><td>nix-store</td><td>Dead paths in <code>/nix/store</code>; generations and boot are never touched</td></tr>
-            <tr><td>Guix</td><td>guix</td><td>Dead paths in <code>/gnu/store</code></td></tr>
-            <tr><td>Solus</td><td>eopkg</td><td><code>/var/cache/eopkg</code></td></tr>
-            <tr><td>Slackware</td><td>slackpkg</td><td><code>/var/cache/packages</code></td></tr>
-            <tr><td>Mageia / PCLinuxOS / ROSA / OpenMandriva</td><td>urpmi</td><td><code>/var/cache/urpmi/rpms</code></td></tr>
+            <tr><td>Alpine / postmarketOS / Chimera <span class="distro-status">(not tested, assumed setup)</span></td><td>apk</td><td><code>/var/cache/apk</code></td></tr>
+            <tr><td>Void <span class="distro-status">(not tested, assumed setup)</span></td><td>xbps</td><td><code>/var/cache/xbps</code></td></tr>
+            <tr><td>Gentoo / Funtoo <span class="distro-status">(not tested, assumed setup)</span></td><td>eclean or find</td><td><code>/var/cache/distfiles</code>, <code>/var/cache/binpkgs</code></td></tr>
+            <tr><td>NixOS <span class="distro-status">(not tested, assumed setup)</span></td><td>nix-store</td><td>Dead paths in <code>/nix/store</code>; generations and boot are never touched</td></tr>
+            <tr><td>Guix <span class="distro-status">(not tested, assumed setup)</span></td><td>guix</td><td>Dead paths in <code>/gnu/store</code></td></tr>
+            <tr><td>Solus <span class="distro-status">(not tested, assumed setup)</span></td><td>eopkg</td><td><code>/var/cache/eopkg</code></td></tr>
+            <tr><td>Slackware <span class="distro-status">(not tested, assumed setup)</span></td><td>slackpkg</td><td><code>/var/cache/packages</code></td></tr>
+            <tr><td>Mageia / PCLinuxOS / ROSA / OpenMandriva <span class="distro-status">(not tested, assumed setup)</span></td><td>urpmi</td><td><code>/var/cache/urpmi/rpms</code></td></tr>
             <tr><td>Termux</td><td>pkg or apt-get</td><td><code>$PREFIX/var/cache/apt/archives</code></td></tr>
           </tbody>
         </table>
@@ -733,7 +733,7 @@ cargo build --release
       <div class="section-head">
         <p class="eyebrow">DEVELOPMENT</p>
         <h2>Built in the open with Rust.</h2>
-        <p>fwclx is written in Rust. Generated man pages stay untracked in <code>man/</code>; the installed copy is written by <code>fwclx setup</code>.</p>
+        <p>fwclx is written in Rust. For local development, follow the commands below.</p>
       </div>
 
       <div class="dev-band">
@@ -761,7 +761,7 @@ cargo xtask typos      # spellcheck</code>
         <div>
           <p class="eyebrow">READY WHEN YOU ARE</p>
           <h2>Reclaim space, keep the receipts.</h2>
-          <p>Install fwclx, run <code>fwclx setup</code> once, and keep the target list one keystroke away.</p>
+          <p>Install fwclx, run <code>fwclx setup</code> once, and you are good to go.</p>
         </div>
         <div class="cta-actions">
           <div class="cmdline">

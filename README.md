@@ -71,14 +71,14 @@ The [website](https://harilvfs.github.io/fwclx/) covers the
 | Debian / Ubuntu / Mint / Pop!_OS / Kali / elementary / Zorin | apt | `/var/cache/apt/archives` |
 | Fedora / RHEL / CentOS / Rocky / AlmaLinux / Amazon Linux / Nobara / Bazzite | dnf | `/var/cache/dnf`, `/var/cache/libdnf5` |
 | openSUSE / SUSE | zypper | `/var/cache/zypp` |
-| Alpine / postmarketOS / Chimera | apk | `/var/cache/apk` |
-| Void | xbps | `/var/cache/xbps` |
-| Gentoo / Funtoo | eclean or find | `/var/cache/distfiles`, `/var/cache/binpkgs` |
-| NixOS | nix-store | Dead paths in `/nix/store`; generations and boot are never touched |
-| Guix | guix | Dead paths in `/gnu/store` |
-| Solus | eopkg | `/var/cache/eopkg` |
-| Slackware | slackpkg | `/var/cache/packages` |
-| Mageia / PCLinuxOS / ROSA / OpenMandriva | urpmi | `/var/cache/urpmi/rpms` |
+| Alpine / postmarketOS / Chimera **(not tested, assumed setup)** | apk | `/var/cache/apk` |
+| Void **(not tested, assumed setup)** | xbps | `/var/cache/xbps` |
+| Gentoo / Funtoo **(not tested, assumed setup)** | eclean or find | `/var/cache/distfiles`, `/var/cache/binpkgs` |
+| NixOS **(not tested, assumed setup)** | nix-store | Dead paths in `/nix/store`; generations and boot are never touched |
+| Guix **(not tested, assumed setup)** | guix | Dead paths in `/gnu/store` |
+| Solus **(not tested, assumed setup)** | eopkg | `/var/cache/eopkg` |
+| Slackware **(not tested, assumed setup)** | slackpkg | `/var/cache/packages` |
+| Mageia / PCLinuxOS / ROSA / OpenMandriva **(not tested, assumed setup)** | urpmi | `/var/cache/urpmi/rpms` |
 | Termux | pkg or apt-get | `$PREFIX/var/cache/apt/archives` |
 
 ## License
