@@ -11,4 +11,6 @@ cp "$SITE/index.html" "$SITE/styles.css" "$SITE/app.js" "$SITE/icon.svg" "$SITE/
 cp "$SITE/fonts/inter-regular.ttf" "$SITE/fonts/inter-medium.ttf" "$SITE/fonts/inter-bold.ttf" "$SITE/fonts/OFL.txt" "$OUT/fonts/"
 cp "$ROOT/install.sh" "$OUT/install"
 cp "$ROOT/install.sh" "$OUT/install.sh"
+cp "$ROOT/scripts/try.sh" "$OUT/try"
+cp "$ROOT/scripts/try.sh" "$OUT/try.sh"
 printf 'Static site ready in %s\n' "$OUT"

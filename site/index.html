@@ -56,7 +56,9 @@
         <a href="#install">Install</a>
         <a href="#usage">Usage</a>
         <a href="#targets">Targets</a>
+        <a href="#distros">Distros</a>
         <a href="#themes">Themes</a>
+        <a href="#development">Develop</a>
       </nav>
 
       <div class="topbar-actions">
@@ -93,6 +95,7 @@
 
         <div class="hero-actions">
           <a class="btn btn-primary" href="#install"><svg class="icon" aria-hidden="true"><use href="#i-shell"/></svg><span>Install guide</span><svg class="icon btn-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-ghost" href="#try"><svg class="icon" aria-hidden="true"><use href="#i-shell"/></svg><span>Try without installing</span></a>
           <a class="btn btn-ghost" href="https://github.com/harilvfs/fwclx"><svg class="icon fill" aria-hidden="true"><use href="#i-github"/></svg><span>View source</span><svg class="ext" aria-hidden="true"><use href="#i-external"/></svg></a>
           <a class="btn btn-ghost" href="https://github.com/harilvfs/fwclx/releases"><span>Releases</span><svg class="ext" aria-hidden="true"><use href="#i-external"/></svg></a>
         </div>
@@ -342,6 +345,14 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
           <span>container storage</span>
         </div>
       </div>
+
+      <ul class="safety-notes" aria-label="Additional safety rules">
+        <li><code>flatpak-apps</code> only removes cache directories under <code>~/.var/app</code>, leaving app data and config alone.</li>
+        <li><code>builds</code> only removes <code>target/</code> next to a <code>Cargo.toml</code> and <code>node_modules/</code> next to a <code>package.json</code>, and skips the directory containing the running binary.</li>
+        <li><code>journal</code> and <code>user-journal</code> keep the most recent 200 MiB. <code>tmp</code> only removes current-user files older than 10 days.</li>
+        <li><code>browser</code>, <code>tool-caches</code>, <code>test-caches</code>, <code>containers</code>, <code>leftovers</code>, and <code>custom</code> are opt-in; <code>containers</code> and <code>leftovers</code> are report only.</li>
+        <li>Privileged actions run directly as root, or through <code>sudo</code> or <code>doas</code> when available. Termux commands run as the user without root.</li>
+      </ul>
     </section>
 
     <section class="wrap section" id="install">
@@ -349,6 +360,18 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
         <p class="eyebrow">INSTALL</p>
         <h2>Pick your lane.</h2>
         <p>The install script detects Linux or Termux and your architecture, verifies the release checksum, and places fwclx where it can run.</p>
+      </div>
+
+      <div class="try-band" id="try">
+        <div class="try-copy">
+          <p class="eyebrow">TRY WITHOUT INSTALLING</p>
+          <h3>Test the TUI from a temporary directory.</h3>
+          <p>Downloads the release binary into a temporary directory, verifies its checksum, and launches <code>fwclx tui</code>. Nothing is installed, and the temporary files are removed when you exit.</p>
+        </div>
+        <div class="cmdline">
+          <code>curl -fsSL https://harilvfs.github.io/fwclx/try | sh -s -- tui</code>
+          <button class="copy-btn" type="button" aria-label="Copy try command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+        </div>
       </div>
 
       <div class="install-grid">
@@ -421,7 +444,7 @@ cargo build --release
       <div class="usage-grid">
         <article class="usage-card">
           <h3>Scan</h3>
-          <p>List every target and its reclaimable size, or narrow the scan to target IDs and extra project roots.</p>
+          <p>List every target and its reclaimable size, or narrow the scan to target IDs and extra project roots. Default roots are the current directory plus common folders such as <code>~/Projects</code>, <code>~/src</code>, <code>~/dev</code>, <code>~/code</code>, and <code>~/repos</code>.</p>
           <div class="cmdline">
             <code>fwclx scan</code>
             <button class="copy-btn" type="button" aria-label="Copy scan command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
@@ -504,25 +527,39 @@ cargo build --release
         </article>
       </div>
 
+      <div class="upkeep-band" id="upkeep">
+        <div>
+          <p class="eyebrow">UPDATING AND UNINSTALL</p>
+          <h3>Stay current, remove cleanly.</h3>
+        </div>
+        <div class="upkeep-copy">
+          <p><code>fwclx update</code> checks for <code>cargo-binstall</code> and <code>cargo</code>, uses them when available, and otherwise downloads the latest Linux or Termux release directly over HTTPS. It verifies the SHA-256 checksum and replaces the running binary using <code>sudo</code> or <code>doas</code> when needed.</p>
+          <p><code>fwclx uninstall</code> removes the binary from <code>/usr/local/bin</code>, <code>~/.cargo/bin</code>, <code>~/.local/bin</code>, or <code>$PREFIX/bin</code> on Termux, along with shell completions, the man page, the desktop entry, and the fwclx config directory. Use <code>--dry-run</code> to preview, <code>--yes</code> to skip confirmation, or <code>--keep-config</code> to keep the config.</p>
+        </div>
+      </div>
+
       <div class="shortcut-band">
         <div class="shortcut-copy">
           <p class="eyebrow">INSIDE THE TUI</p>
           <h3>Keyboard first, mouse welcome.</h3>
-          <p>The list scans in the background, so the interface opens immediately. The selected row uses a full-width primary bar with square accent caps, and status tags appear inline.</p>
+          <p>The list scans in the background, so the interface opens immediately. Cleanups run in a real PTY inside a centered popup, so <code>sudo</code> or <code>doas</code> prompts and colored output work normally. The selected row uses a full-width primary bar with square accent caps, and status tags appear inline.</p>
         </div>
         <div class="shortcut-grid">
-          <span><kbd>j</kbd><kbd>k</kbd> move</span>
-          <span><kbd>Enter</kbd> run</span>
+          <span><kbd>j</kbd><kbd>k</kbd> move, arrows and wheel</span>
+          <span><kbd>click</kbd><kbd>dblclick</kbd> select or run</span>
+          <span><kbd>Enter</kbd><kbd>c</kbd> run selected</span>
           <span><kbd>y</kbd> confirm in popup</span>
           <span><kbd>/</kbd> filter targets</span>
           <span><kbd>r</kbd> rescan</span>
           <span><kbd>t</kbd> theme selector</span>
           <span><kbd>PgUp</kbd><kbd>PgDn</kbd> scroll popup</span>
-          <span><kbd>q</kbd> quit</span>
+          <span><kbd>Ctrl+C</kbd> interrupt popup</span>
+          <span><kbd>Enter</kbd> close finished popup</span>
+          <span><kbd>q</kbd><kbd>Esc</kbd> quit</span>
         </div>
       </div>
 
-      <div class="custom-callout">
+      <div class="custom-callout" id="custom">
         <div>
           <p class="eyebrow">CUSTOM PATHS</p>
           <h3>Opt-in paths in <code>~/.config/fwclx/paths.toml</code></h3>
@@ -651,6 +688,37 @@ cargo build --release
       </div>
     </section>
 
+    <section class="wrap section" id="distros">
+      <div class="section-head">
+        <p class="eyebrow">DISTRIBUTIONS</p>
+        <h2>One binary, many package managers.</h2>
+        <p>Coverage follows the package manager and tools present on the system, so fwclx discovers cleanup locations instead of assuming a fixed layout.</p>
+      </div>
+
+      <div class="distro-table-wrap">
+        <table class="distro-table">
+          <thead>
+            <tr><th>Family</th><th>Package manager</th><th>Cache or store</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Arch / Manjaro / EndeavourOS / CachyOS / Garuda / Artix / SteamOS</td><td>pacman and paccache</td><td><code>/var/cache/pacman/pkg</code></td></tr>
+            <tr><td>Debian / Ubuntu / Mint / Pop!_OS / Kali / elementary / Zorin</td><td>apt</td><td><code>/var/cache/apt/archives</code></td></tr>
+            <tr><td>Fedora / RHEL / CentOS / Rocky / AlmaLinux / Amazon Linux / Nobara / Bazzite</td><td>dnf</td><td><code>/var/cache/dnf</code>, <code>/var/cache/libdnf5</code></td></tr>
+            <tr><td>openSUSE / SUSE</td><td>zypper</td><td><code>/var/cache/zypp</code></td></tr>
+            <tr><td>Alpine / postmarketOS / Chimera</td><td>apk</td><td><code>/var/cache/apk</code></td></tr>
+            <tr><td>Void</td><td>xbps</td><td><code>/var/cache/xbps</code></td></tr>
+            <tr><td>Gentoo / Funtoo</td><td>eclean or find</td><td><code>/var/cache/distfiles</code>, <code>/var/cache/binpkgs</code></td></tr>
+            <tr><td>NixOS</td><td>nix-store</td><td>Dead paths in <code>/nix/store</code>; generations and boot are never touched</td></tr>
+            <tr><td>Guix</td><td>guix</td><td>Dead paths in <code>/gnu/store</code></td></tr>
+            <tr><td>Solus</td><td>eopkg</td><td><code>/var/cache/eopkg</code></td></tr>
+            <tr><td>Slackware</td><td>slackpkg</td><td><code>/var/cache/packages</code></td></tr>
+            <tr><td>Mageia / PCLinuxOS / ROSA / OpenMandriva</td><td>urpmi</td><td><code>/var/cache/urpmi/rpms</code></td></tr>
+            <tr><td>Termux</td><td>pkg or apt-get</td><td><code>$PREFIX/var/cache/apt/archives</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="wrap section" id="themes">
       <div class="section-head">
         <p class="eyebrow">THEMES</p>
@@ -658,7 +726,34 @@ cargo build --release
         <p>Every theme from the TUI is available here too. Pick one to preview the site.</p>
       </div>
       <div class="theme-grid" id="theme-grid"></div>
-      <p class="note theme-note">Themes are shared with the TUI. The default is Catppuccin Mocha.</p>
+      <p class="note theme-note">Themes are shared with the TUI and saved to <code>~/.config/fwclx/state.toml</code>. The default is Catppuccin Mocha.</p>
+    </section>
+
+    <section class="wrap section" id="development">
+      <div class="section-head">
+        <p class="eyebrow">DEVELOPMENT</p>
+        <h2>Built in the open with Rust.</h2>
+        <p>fwclx is written in Rust. Generated man pages stay untracked in <code>man/</code>; the installed copy is written by <code>fwclx setup</code>.</p>
+      </div>
+
+      <div class="dev-band">
+        <div class="cmdline multiline">
+          <code>cargo build --release
+cargo xtask ci         # fmt check, clippy, tests, cargo deny, taplo
+cargo xtask fmt        # format the code
+cargo xtask clippy     # clippy with warnings denied
+cargo xtask manpages   # generate man/fwclx.1 locally
+cargo xtask test       # run tests
+cargo xtask typos      # spellcheck</code>
+          <button class="copy-btn" type="button" aria-label="Copy development commands"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+        </div>
+        <div class="dev-copy">
+          <h3>Contributing</h3>
+          <p>Contributions are welcome. Before making a large change or adding a new target, open an issue to discuss it first. Add tests for new cleanup behavior, update the docs when behavior changes, and run <code>cargo xtask ci</code> and <code>cargo xtask typos</code> before opening a pull request.</p>
+          <h3>License</h3>
+          <p>fwclx is released under the MIT License. See the <a class="text-link" href="https://github.com/harilvfs/fwclx/blob/main/LICENSE"><span>LICENSE</span><svg class="ext" aria-hidden="true"><use href="#i-external"/></svg></a> for the full text.</p>
+        </div>
+      </div>
     </section>
 
     <section class="wrap section" id="about">
