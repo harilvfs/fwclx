@@ -357,6 +357,8 @@ kbd{display:inline-block;min-width:22px;padding:2px 6px;border:1px solid var(--l
 .footer-links a{display:inline-flex;align-items:center;gap:5px}
 .footer-links a:hover{color:var(--fg)}
 .footer-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:28px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.footer-made .heart{font-size:12px;line-height:1}
+.footer-made .linux-mark{display:inline-block;width:14px;height:14px;margin-left:5px;fill:var(--secondary);vertical-align:-2px}
 
 dialog{width:min(560px,calc(100vw - 32px));max-height:min(84vh,700px);padding:22px 24px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);box-shadow:0 30px 90px rgba(0,0,0,.4)}
 dialog::backdrop{background:rgba(8,9,15,.62);backdrop-filter:blur(3px)}

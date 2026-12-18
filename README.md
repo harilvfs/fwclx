@@ -84,3 +84,5 @@ The [website](https://harilvfs.github.io/fwclx/) covers the
 ## License
 
 fwclx is released under the MIT License. See [LICENSE](LICENSE) for the full text.
+
+Made with ❤️ in Rust for Linux 🐧
