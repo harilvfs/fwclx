@@ -2,6 +2,36 @@
 
 Cross-distribution Linux cleanup CLI with a mouse-driven TUI and a built-in popup terminal.
 
+## [1.2.0](https://github.com/harilvfs/fwclx/compare/v1.0.0...v1.2.0) - 2026-12-19
+
+
+### 🚀 Features
+
+
+- [5211d04](https://github.com/harilvfs/fwclx/commit/5211d04b67eaf452edc639cc785d6fd1f73ab02d) Add check-update command with rate limit handling by @harilvfs
+
+
+
+### 📚 Documentation
+
+
+- [6517fd2](https://github.com/harilvfs/fwclx/commit/6517fd207555772e8a65fc9e8e5258a49be3e8dc) Add crates.io badge and preview to readme by @harilvfs
+
+
+
+### ⚙️ Miscellaneous Tasks
+
+
+- [5a5fb08](https://github.com/harilvfs/fwclx/commit/5a5fb082aff453789b0d67ad604f570bd6f5c5e2) Update preview example release tag by @harilvfs
+
+- [bb3e85c](https://github.com/harilvfs/fwclx/commit/bb3e85cbd53b2219a794c7a18bf7156b3c6af5a5) Add optimized release profile by @harilvfs
+
+- [4e68442](https://github.com/harilvfs/fwclx/commit/4e684426d5a7a2148f9e5783b81fff66e7331d7a) Inherit package metadata from workspace by @harilvfs
+
+- [cfa8def](https://github.com/harilvfs/fwclx/commit/cfa8defed1137319232e92b092ae7afe524c307f) Align crate description with repository by @harilvfs
+
+
+
 ## [1.0.0] - 2026-12-19
 
 
