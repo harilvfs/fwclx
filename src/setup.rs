@@ -14,12 +14,15 @@ const DESKTOP_FILE: &str = "[Desktop Entry]
 Name=fwclx
 Comment=Cross-distribution cleanup CLI and TUI
 Exec=fwclx tui
-Icon=utilities-terminal
+Icon=fwclx
 Type=Application
 Terminal=true
 Categories=Utility;System;
 Keywords=linux;cleanup;cache;disk;storage;tui;
 ";
+
+const ICON_SVG: &[u8] = include_bytes!("../docs/icon.svg");
+const ICON_PNG: &[u8] = include_bytes!("../docs/icon.png");
 
 fn is_termux() -> bool {
     Distro::detect().family == Family::Termux
@@ -236,6 +239,8 @@ fn uninstall_entries(keep_config: bool) -> Vec<Removal> {
             share.join("fish/vendor_completions.d/fwclx.fish"),
         );
         add_existing(&mut entries, "desktop entry", share.join("applications/fwclx.desktop"));
+        add_existing(&mut entries, "app icon", share.join("icons/hicolor/scalable/apps/fwclx.svg"));
+        add_existing(&mut entries, "app icon", share.join("icons/hicolor/512x512/apps/fwclx.png"));
         add_existing(&mut entries, "man page", share.join("man/man1/fwclx.1"));
     }
     if !keep_config {
@@ -348,6 +353,14 @@ pub fn run_setup(dry_run: bool) -> Result<()> {
         let desktop_path = applications_dir().join("fwclx.desktop");
         write_file(&desktop_path, DESKTOP_FILE.as_bytes(), dry_run)?;
         installed.push(("desktop entry", desktop_path));
+
+        let icon_svg_path = share_dir().join("icons/hicolor/scalable/apps/fwclx.svg");
+        write_file(&icon_svg_path, ICON_SVG, dry_run)?;
+        installed.push(("app icon", icon_svg_path));
+
+        let icon_png_path = share_dir().join("icons/hicolor/512x512/apps/fwclx.png");
+        write_file(&icon_png_path, ICON_PNG, dry_run)?;
+        installed.push(("app icon", icon_png_path));
     }
 
     for (label, path) in installed {
@@ -374,7 +387,14 @@ mod tests {
     #[test]
     fn desktop_entry_launches_tui() {
         assert!(DESKTOP_FILE.contains("Exec=fwclx tui"));
+        assert!(DESKTOP_FILE.contains("Icon=fwclx"));
         assert!(DESKTOP_FILE.contains("Terminal=true"));
+    }
+
+    #[test]
+    fn icons_are_embedded() {
+        assert!(ICON_SVG.starts_with(b"<svg"));
+        assert!(ICON_PNG.starts_with(b"\x89PNG\r\n\x1a\n"));
     }
 
     #[test]
