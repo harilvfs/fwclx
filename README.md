@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/harilvfs/fwclx"><img src="https://img.shields.io/badge/Built%20with-Rust%20%2B%20Ratatui-89B4FA?style=flat&labelColor=1B2440&logo=rust&logoColor=white" alt="Built with Rust and Ratatui"></a>
   <a href="https://github.com/harilvfs/fwclx/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/harilvfs/fwclx/ci.yml?branch=main&style=flat&label=CI&color=ADD8BE&labelColor=1B2440&logo=githubactions&logoColor=white" alt="CI status"></a>
+  <a href="https://crates.io/crates/fwclx"><img src="https://img.shields.io/crates/v/fwclx?style=flat&label=crates.io&color=CBA6F7&labelColor=1B2440&logo=rust&logoColor=white" alt="crates.io"></a>
   <a href="https://github.com/harilvfs/fwclx/blob/main/LICENSE"><img src="https://img.shields.io/github/license/harilvfs/fwclx?style=flat&color=FAB387&labelColor=1B2440&logo=opensourceinitiative&logoColor=white" alt="MIT license"></a>
   <a href="https://github.com/harilvfs/fwclx/releases/latest"><img src="https://img.shields.io/github/v/release/harilvfs/fwclx?style=flat&label=latest%20release&color=F38BA8&labelColor=1B2440&logo=github&logoColor=white" alt="Latest release"></a>
 </p>
@@ -21,6 +22,10 @@ confirmation first.
 
 Website and complete documentation:
 [harilvfs.github.io/fwclx](https://harilvfs.github.io/fwclx/)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/harilvfs/fwclx/refs/heads/main/.github/preview.gif" alt="fwclx TUI preview">
+</p>
 
 > [!WARNING]
 > fwclx is at a very early stage and has not been tested on every distribution.
