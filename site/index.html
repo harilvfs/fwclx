@@ -510,6 +510,10 @@ cargo build --release
             <button class="copy-btn" type="button" aria-label="Copy setup dry run command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
           <div class="cmdline">
+            <code>fwclx check-update</code>
+            <button class="copy-btn" type="button" aria-label="Copy check update command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+          <div class="cmdline">
             <code>fwclx completions bash</code>
             <button class="copy-btn" type="button" aria-label="Copy completions command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
@@ -534,6 +538,7 @@ cargo build --release
           <h3>Stay current, remove cleanly.</h3>
         </div>
         <div class="upkeep-copy">
+          <p><code>fwclx check-update</code> makes one GitHub API request to report whether a newer release exists. It uses <code>GITHUB_TOKEN</code> or <code>GH_TOKEN</code> when set and explains rate limits without retrying.</p>
           <p><code>fwclx update</code> checks for <code>cargo-binstall</code> and <code>cargo</code>, uses them when available, and otherwise downloads the latest Linux or Termux release directly over HTTPS. It verifies the SHA-256 checksum and replaces the running binary using <code>sudo</code> or <code>doas</code> when needed.</p>
           <p><code>fwclx uninstall</code> removes the binary from <code>/usr/local/bin</code>, <code>~/.cargo/bin</code>, <code>~/.local/bin</code>, or <code>$PREFIX/bin</code> on Termux, along with shell completions, the man page, the desktop entry, and the fwclx config directory. Use <code>--dry-run</code> to preview, <code>--yes</code> to skip confirmation, or <code>--keep-config</code> to keep the config.</p>
         </div>
@@ -777,7 +782,7 @@ cargo xtask typos      # spellcheck</code>
       </div>
 
       <div class="about-strip">
-        <p>fwclx is a single Rust binary with a Ratatui interface. It reads the distribution, tools, and paths already present on your machine, then reports what is reclaimable before touching anything. Scanning stays local; network access is used only when you run <code>fwclx update</code>, which verifies the release checksum before replacing the binary.</p>
+        <p>fwclx is a single Rust binary with a Ratatui interface. It reads the distribution, tools, and paths already present on your machine, then reports what is reclaimable before touching anything. Scanning stays local; network access is used only when you run <code>fwclx check-update</code> or <code>fwclx update</code>. Updates verify the release checksum before replacing the binary.</p>
         <div class="about-facts">
           <span>Rust + Ratatui</span>
           <span>Linux + Termux</span>

@@ -53,6 +53,7 @@ The try script removes its temporary files when fwclx exits.
 fwclx scan
 fwclx clean
 fwclx tui
+fwclx check-update
 ```
 
 The [website](https://harilvfs.github.io/fwclx/) covers the

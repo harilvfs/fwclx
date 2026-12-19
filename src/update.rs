@@ -1,9 +1,10 @@
+use std::cmp::Ordering;
 use std::fs;
 use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, anyhow, bail};
 use sha2::{Digest, Sha256};
@@ -129,17 +130,130 @@ fn download_text(agent: &Agent, url: &str) -> Result<String> {
     String::from_utf8(bytes).with_context(|| format!("response from {url} was not valid UTF-8"))
 }
 
+fn api_client() -> Agent {
+    Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(20)))
+        .timeout_per_read(Some(Duration::from_secs(120)))
+        .user_agent(concat!("fwclx/", env!("CARGO_PKG_VERSION")))
+        .http_status_as_error(false)
+        .build()
+        .into()
+}
+
+fn github_token() -> Option<String> {
+    ["GITHUB_TOKEN", "GH_TOKEN"].iter().find_map(|name| {
+        std::env::var(name)
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+    })
+}
+
+fn header_u64(response: &ureq::http::Response<ureq::Body>, name: &str) -> Option<u64> {
+    response
+        .headers()
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse().ok())
+}
+
+fn rate_limit_wait(retry_after: Option<u64>, reset: Option<u64>) -> Option<Duration> {
+    if let Some(seconds) = retry_after {
+        return Some(Duration::from_secs(seconds));
+    }
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
+    reset.and_then(|timestamp| timestamp.checked_sub(now)).map(Duration::from_secs)
+}
+
+fn rate_limit_message(wait: Option<Duration>, has_token: bool) -> String {
+    let mut message = String::from("GitHub API rate limit reached");
+    match wait {
+        Some(wait) if wait.as_secs() > 0 => {
+            let minutes = wait.as_secs().div_ceil(60);
+            if minutes == 1 {
+                message.push_str("; try again in about 1 minute");
+            } else {
+                message.push_str(&format!("; try again in about {minutes} minutes"));
+            }
+        }
+        _ => message.push_str("; try again later"),
+    }
+    if !has_token {
+        message.push_str(" (set GITHUB_TOKEN or GH_TOKEN to raise the limit)");
+    }
+    message
+}
+
+fn api_error_message(body: &[u8]) -> Option<String> {
+    let data: serde_json::Value = serde_json::from_slice(body).ok()?;
+    data.get("message").and_then(|value| value.as_str()).map(str::to_string)
+}
+
 fn latest_tag(agent: &Agent) -> Result<String> {
     let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
-    let body = download_text(agent, &url)?;
-    let data: serde_json::Value =
-        serde_json::from_str(&body).with_context(|| format!("failed to parse {url}"))?;
-    let tag = data
-        .get("tag_name")
-        .and_then(|value| value.as_str())
-        .filter(|tag| tag.starts_with('v'))
-        .context("latest release did not include a version tag")?;
-    Ok(tag.to_string())
+    let mut request = agent
+        .get(&url)
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28");
+    let token = github_token();
+    if let Some(token) = &token {
+        request = request.header("Authorization", format!("Bearer {token}"));
+    }
+
+    let response = request.call().map_err(|error| anyhow!("failed to reach {url}: {error}"))?;
+    let status = response.status().as_u16();
+    let remaining = header_u64(&response, "x-ratelimit-remaining");
+    let reset = header_u64(&response, "x-ratelimit-reset");
+    let retry_after = header_u64(&response, "retry-after");
+    let mut body = Vec::new();
+    response
+        .into_body()
+        .into_reader()
+        .read_to_end(&mut body)
+        .with_context(|| format!("failed to read {url}"))?;
+
+    if status == 200 {
+        let data: serde_json::Value =
+            serde_json::from_slice(&body).with_context(|| format!("failed to parse {url}"))?;
+        let tag = data
+            .get("tag_name")
+            .and_then(|value| value.as_str())
+            .filter(|tag| tag.starts_with('v'))
+            .context("latest release did not include a version tag")?;
+        return Ok(tag.to_string());
+    }
+    if status == 404 {
+        bail!("no published fwclx release was found");
+    }
+    if status == 429 || (status == 403 && (remaining == Some(0) || retry_after.is_some())) {
+        bail!("{}", rate_limit_message(rate_limit_wait(retry_after, reset), token.is_some()));
+    }
+    if let Some(message) = api_error_message(&body) {
+        bail!("GitHub API returned HTTP {status}: {message}");
+    }
+    bail!("GitHub API returned HTTP {status} for {url}");
+}
+
+fn parse_version(version: &str) -> Option<(u64, u64, u64)> {
+    let core = version.trim_start_matches('v').split(['-', '+']).next()?;
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = match parts.next() {
+        Some(value) => value.parse().ok()?,
+        None => 0,
+    };
+    if parts.next().is_some() {
+        return None;
+    }
+    Some((major, minor, patch))
+}
+
+fn compare_versions(latest: &str, current: &str) -> Option<Ordering> {
+    if latest == current {
+        return Some(Ordering::Equal);
+    }
+    Some(parse_version(latest)?.cmp(&parse_version(current)?))
 }
 
 fn release_target_for(os: &str, arch: &str, termux: bool) -> Option<&'static str> {
@@ -226,14 +340,14 @@ fn install_binary(bytes: &[u8]) -> Result<()> {
 
 fn run_builtin_update() -> Result<()> {
     let target = release_target()?;
-    let agent = http_client();
-    let tag = latest_tag(&agent)?;
     let current = format!("v{}", env!("CARGO_PKG_VERSION"));
+    let tag = latest_tag(&api_client())?;
     if tag == current {
         println!("fwclx is already up to date ({current})");
         return Ok(());
     }
 
+    let agent = http_client();
     println!("Updating fwclx {current} to {tag} ({target})");
     let base = format!("https://github.com/{REPO}/releases/download/{tag}/fwclx-{target}");
     let binary = download(&agent, &base)?;
@@ -241,6 +355,30 @@ fn run_builtin_update() -> Result<()> {
     let expected = checksum.split_whitespace().next().context("checksum file is empty")?;
     verify_checksum(&binary, expected)?;
     install_binary(&binary)?;
+    Ok(())
+}
+
+pub fn run_check_update() -> Result<()> {
+    println!("Checking for updates...");
+    let tag = latest_tag(&api_client()).context("failed to check for updates")?;
+    let current = env!("CARGO_PKG_VERSION");
+    let latest = tag.trim_start_matches('v');
+    println!("Current version: {current}");
+    println!("Latest version: {latest}");
+
+    match compare_versions(latest, current) {
+        Some(Ordering::Greater) | None => {
+            println!("\nUpdate available!");
+            println!("Run 'fwclx update' to update to the latest version.");
+        }
+        Some(Ordering::Equal) => {
+            println!("\nYou are using the latest version of fwclx.");
+        }
+        Some(Ordering::Less) => {
+            println!("\nYou are running a newer version than the latest release.");
+        }
+    }
+
     Ok(())
 }
 
@@ -295,5 +433,23 @@ mod tests {
         let digest = Sha256::digest(bytes);
         let expected = digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
         verify_checksum(bytes, &expected).unwrap();
+    }
+
+    #[test]
+    fn compares_release_versions() {
+        assert_eq!(compare_versions("1.0.0", "1.0.0"), Some(Ordering::Equal));
+        assert_eq!(compare_versions("1.1.0", "1.0.0"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("v1.0.1", "1.0.0"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("0.9.9", "1.0.0"), Some(Ordering::Less));
+        assert_eq!(compare_versions("1.0.0-rc.1", "1.0.0"), Some(Ordering::Equal));
+        assert_eq!(compare_versions("not-a-version", "1.0.0"), None);
+    }
+
+    #[test]
+    fn explains_rate_limits() {
+        let message = rate_limit_message(Some(Duration::from_secs(125)), false);
+        assert!(message.contains("about 3 minutes"));
+        assert!(message.contains("GITHUB_TOKEN"));
+        assert!(!rate_limit_message(Some(Duration::from_secs(30)), true).contains("GITHUB_TOKEN"));
     }
 }

@@ -73,6 +73,8 @@ pub enum Command {
         /// shell to generate completions for
         shell: clap_complete::Shell,
     },
+    /// check for a newer release
+    CheckUpdate,
     /// update fwclx using its detected install method
     Update,
     /// remove installed fwclx files
@@ -260,6 +262,7 @@ pub fn run(cli: Cli) -> Result<()> {
         }
         Command::Setup { dry_run } => setup::run_setup(dry_run),
         Command::Completions { shell } => setup::run_completions(shell),
+        Command::CheckUpdate => update::run_check_update(),
         Command::Update => update::run_update(),
         Command::Uninstall { dry_run, yes, keep_config } => {
             setup::run_uninstall(dry_run, yes, keep_config)
