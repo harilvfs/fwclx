@@ -44,7 +44,7 @@ jobs:
       - name: Update Cargo.toml version
         if: ${{ github.event.inputs.update_version == 'true' }}
         run: |
-          sed -i "/^\[package\]/,/^\[/ s/^version = \".*\"/version = \"$VERSION\"/" Cargo.toml
+          sed -i "/^\[workspace.package\]/,/^\[/ s/^version = \".*\"/version = \"$VERSION\"/" Cargo.toml
           cargo build --release
 
       - name: Commit version changes

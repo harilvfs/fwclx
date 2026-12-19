@@ -1,5 +1,4 @@
-[package]
-name = "fwclx"
+[workspace.package]
 version = "1.0.0"
 edition = "2024"
 description = "Cross-distribution cleanup CLI and TUI"
@@ -9,6 +8,18 @@ homepage = "https://harilvfs.github.io/fwclx"
 readme = "README.md"
 keywords = ["cleanup", "cache", "disk", "tui", "linux"]
 categories = ["command-line-utilities"]
+
+[package]
+name = "fwclx"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }{ archive-suffix }"
