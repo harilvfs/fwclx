@@ -51,6 +51,7 @@ jobs:
           body: |
             changelog for version v${{ github.event.inputs.version }}.
           base: ${{ github.event.inputs.target_branch }}
+          labels: automated
           delete-branch: false
 
       - name: Install GitHub CLI

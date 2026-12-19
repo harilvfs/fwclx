@@ -24,6 +24,7 @@ jobs:
       - name: Install nightly Rust
         uses: dtolnay/rust-toolchain@nightly
         with:
+          toolchain: nightly-2025-12-31
           components: rustfmt, clippy
 
       - name: Cache Rust dependencies

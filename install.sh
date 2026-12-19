@@ -57,16 +57,16 @@ latest_version() {
 run_root() {
     if [ "$(id -u)" = "0" ]; then
         "$@"
-    elif command -v sudo >/dev/null 2>&1; then
+    elif command -v sudo > /dev/null 2>&1; then
         sudo "$@"
-    elif command -v doas >/dev/null 2>&1; then
+    elif command -v doas > /dev/null 2>&1; then
         doas "$@"
     else
         return 1
     fi
 }
 
-command -v curl >/dev/null 2>&1 || {
+command -v curl > /dev/null 2>&1 || {
     echo "error: curl is required to download fwclx" >&2
     exit 1
 }

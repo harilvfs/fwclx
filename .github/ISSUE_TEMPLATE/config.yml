@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Read the fwclx documentation
+    url: https://harilvfs.github.io/fwclx/
+    about: Install, usage, safety, targets, themes, and development docs.
+  - name: Report a security issue
+    url: https://github.com/harilvfs/fwclx/security/advisories/new
+    about: Privately report a vulnerability.

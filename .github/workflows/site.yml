@@ -1,0 +1,38 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'install.sh'
+      - 'scripts/**'
+      - 'serve.py'
+      - '.github/workflows/site.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'install.sh'
+      - 'scripts/**'
+      - 'serve.py'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Build static website
+        run: sh site/build.sh
+
+      - name: Check preview server
+        run: python3 -m py_compile serve.py
+
+      - name: Check staged scripts
+        run: |
+          cmp install.sh site/dist/install
+          cmp scripts/try.sh site/dist/try

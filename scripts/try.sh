@@ -50,7 +50,7 @@ latest_version() {
     esac
 }
 
-command -v curl >/dev/null 2>&1 || {
+command -v curl > /dev/null 2>&1 || {
     echo "error: curl is required to try fwclx" >&2
     exit 1
 }
@@ -97,8 +97,8 @@ fi
 
 echo "Running $BINARY $VERSION ($TARGET) from a temporary directory."
 echo "Nothing is installed and temporary files are removed when it exits."
-if (: </dev/tty) 2>/dev/null; then
-    "$tmp/$asset" "$@" </dev/tty
+if (: < /dev/tty) 2> /dev/null; then
+    "$tmp/$asset" "$@" < /dev/tty
 else
     "$tmp/$asset" "$@"
 fi

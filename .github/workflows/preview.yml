@@ -79,6 +79,7 @@ jobs:
           body: |
             Preview update for ${{ env.TAG_NAME }}
             ![preview](https://raw.githubusercontent.com/${{ github.repository }}/feature/preview-update/.github/preview.gif)
+          labels: automated
           delete-branch: false
 
       - name: Install GitHub CLI

@@ -2,6 +2,8 @@ name: "Custom Issue"
 description: "Use this template to submit a custom issue"
 title: "[Custom]: "
 labels: ["custom"]
+assignees:
+  - harilvfs
 body:
   - type: textarea
     id: description
