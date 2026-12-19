@@ -40,9 +40,7 @@ Try the TUI from a temporary directory without installing anything:
 curl -fsSL https://harilvfs.github.io/fwclx/try | sh -s -- tui
 ```
 
-Both scripts detect Linux or Termux and your architecture, verify the release
-SHA-256 checksum, and select a binary automatically. The try script removes
-its temporary files when fwclx exits.
+The try script removes its temporary files when fwclx exits.
 
 ## Quick start
 
