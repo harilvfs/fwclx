@@ -1,7 +1,7 @@
 [workspace.package]
 version = "1.0.0"
 edition = "2024"
-description = "Cross-distribution cleanup CLI and TUI"
+description = "Cross-distribution Linux cleanup CLI and TUI"
 license = "MIT"
 repository = "https://github.com/harilvfs/fwclx"
 homepage = "https://harilvfs.github.io/fwclx"
