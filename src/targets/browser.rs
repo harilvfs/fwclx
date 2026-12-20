@@ -305,6 +305,12 @@ impl Target for Browser {
         false
     }
 
+    fn warning(&self) -> Option<&'static str> {
+        Some(
+            "Opt-in. Removes browser cache directories; profiles, history, passwords, and bookmarks stay untouched.",
+        )
+    }
+
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let mut bytes = 0;
         let mut details = Vec::new();

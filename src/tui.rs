@@ -33,6 +33,7 @@ struct Row {
     bytes:        u64,
     privileged:   bool,
     safe_default: bool,
+    warning:      Option<String>,
 }
 
 enum Msg {
@@ -115,6 +116,7 @@ impl App {
                             bytes:        scan.bytes,
                             privileged:   target.privileged(&ctx),
                             safe_default: target.safe_default(),
+                            warning:      target.warning().map(str::to_string),
                         },
                         Err(error) => Row {
                             id:           target.id().to_string(),
@@ -123,6 +125,7 @@ impl App {
                             bytes:        0,
                             privileged:   target.privileged(&ctx),
                             safe_default: target.safe_default(),
+                            warning:      target.warning().map(str::to_string),
                         },
                     };
                     let _ = tx.send(Msg::Row(row));
@@ -387,12 +390,14 @@ impl App {
 
     fn draw(&mut self, frame: &mut Frame) {
         let area = frame.area();
+        let details_height =
+            self.details_height(area.width).min(area.height.saturating_sub(7).max(5));
         let chunks = Layout::default()
             .direction(Direction::Vertical)
             .constraints([
                 Constraint::Length(3),
                 Constraint::Min(3),
-                Constraint::Length(5),
+                Constraint::Length(details_height),
                 Constraint::Length(1),
             ])
             .split(area);
@@ -577,6 +582,22 @@ impl App {
         }
     }
 
+    fn selected_row(&self) -> Option<&Row> {
+        self.visible.get(self.selected).and_then(|&index| self.rows.get(index))
+    }
+
+    fn details_height(&self, width: u16) -> u16 {
+        let Some(row) = self.selected_row() else {
+            return 5;
+        };
+        let inner_width = width.saturating_sub(2) as usize;
+        let mut lines = 1 + wrap_text(&row.description, inner_width).len() + 1;
+        if let Some(warning) = &row.warning {
+            lines += wrap_text(&format!("warning: {warning}"), inner_width).len();
+        }
+        (lines as u16).saturating_add(2).max(5)
+    }
+
     fn draw_info(&self, frame: &mut Frame, area: Rect) {
         let theme = &self.theme;
         let block = Block::default()
@@ -586,53 +607,64 @@ impl App {
                 " details ",
                 Style::default().fg(theme.secondary).add_modifier(Modifier::BOLD),
             ));
+        let inner_width = area.width.saturating_sub(2) as usize;
 
-        let lines = if let Some(&index) = self.visible.get(self.selected) {
-            let row = &self.rows[index];
-            let (access, access_color) = if row.privileged {
-                ("needs root", theme.warning)
-            } else {
-                ("runs as user", theme.success)
-            };
-            let mut meta = vec![
-                Span::styled("estimated: ", Style::default().fg(theme.secondary)),
-                Span::styled(
-                    human(row.bytes),
-                    Style::default().fg(theme.warning).add_modifier(Modifier::BOLD),
-                ),
-                Span::styled("   ·   ", Style::default().fg(theme.secondary)),
-                Span::styled(
-                    format!("{access} "),
-                    Style::default().fg(access_color).add_modifier(Modifier::BOLD),
-                ),
-            ];
-            if !row.safe_default {
-                meta.push(Span::styled(
-                    "· opt-in",
-                    Style::default().fg(theme.accent).add_modifier(Modifier::BOLD),
-                ));
-            }
+        let lines =
+            if let Some(row) = self.selected_row() {
+                let (access, access_color) = if row.privileged {
+                    ("needs root", theme.warning)
+                } else {
+                    ("runs as user", theme.success)
+                };
+                let mut meta = vec![
+                    Span::styled("estimated: ", Style::default().fg(theme.secondary)),
+                    Span::styled(
+                        human(row.bytes),
+                        Style::default().fg(theme.warning).add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled("   ·   ", Style::default().fg(theme.secondary)),
+                    Span::styled(
+                        format!("{access} "),
+                        Style::default().fg(access_color).add_modifier(Modifier::BOLD),
+                    ),
+                ];
+                if !row.safe_default {
+                    meta.push(Span::styled(
+                        "· opt-in",
+                        Style::default().fg(theme.accent).add_modifier(Modifier::BOLD),
+                    ));
+                }
 
-            vec![
-                Line::from(vec![
+                let mut lines = vec![Line::from(vec![
                     Span::styled(
                         row.name.clone(),
                         Style::default().fg(theme.foreground).add_modifier(Modifier::BOLD),
                     ),
                     Span::styled(format!("  ({})", row.id), Style::default().fg(theme.secondary)),
-                ]),
-                Line::from(Span::styled(
-                    row.description.clone(),
-                    Style::default().fg(theme.foreground),
-                )),
-                Line::from(meta),
-            ]
-        } else {
-            vec![Line::from(Span::styled(
-                "no target selected",
-                Style::default().fg(theme.secondary),
-            ))]
-        };
+                ])];
+                lines.extend(wrap_text(&row.description, inner_width).into_iter().map(|text| {
+                    Line::from(Span::styled(text, Style::default().fg(theme.foreground)))
+                }));
+                lines.push(Line::from(meta));
+                if let Some(warning) = &row.warning {
+                    lines.extend(
+                        wrap_text(&format!("warning: {warning}"), inner_width).into_iter().map(
+                            |text| {
+                                Line::from(Span::styled(
+                                    text,
+                                    Style::default().fg(theme.warning).add_modifier(Modifier::BOLD),
+                                ))
+                            },
+                        ),
+                    );
+                }
+                lines
+            } else {
+                vec![Line::from(Span::styled(
+                    "no target selected",
+                    Style::default().fg(theme.secondary),
+                ))]
+            };
 
         frame.render_widget(Paragraph::new(lines).block(block), area);
     }
@@ -655,8 +687,10 @@ impl App {
             return;
         };
 
-        let area = centered(72, 34, frame.area());
-        let lines = vec![
+        let screen = frame.area();
+        let width = (screen.width * 72 / 100).max(48).min(screen.width);
+        let inner_width = width.saturating_sub(2) as usize;
+        let mut lines = vec![
             Line::from(vec![
                 Span::styled("Run cleanup for ", Style::default().fg(theme.secondary)),
                 Span::styled(
@@ -702,7 +736,24 @@ impl App {
                 Span::styled(" cancel", Style::default().fg(theme.foreground)),
             ]),
         ];
+        if let Some(warning) = &row.warning {
+            let warning_lines =
+                wrap_text(&format!("Warning: {warning}"), inner_width).into_iter().map(|text| {
+                    Line::from(Span::styled(
+                        text,
+                        Style::default().fg(theme.warning).add_modifier(Modifier::BOLD),
+                    ))
+                });
+            lines.splice(6..6, warning_lines);
+        }
 
+        let height = (lines.len() as u16 + 2).max(6).min(screen.height);
+        let area = Rect {
+            x: screen.x + (screen.width - width) / 2,
+            y: screen.y + (screen.height - height) / 2,
+            width,
+            height,
+        };
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(theme.warning))
@@ -802,6 +853,58 @@ impl App {
     }
 }
 
+fn wrap_text(text: &str, width: usize) -> Vec<String> {
+    if width == 0 {
+        return vec![text.to_string()];
+    }
+    let mut lines = Vec::new();
+    let mut current = String::new();
+
+    for word in text.split_whitespace() {
+        let word_len = word.chars().count();
+        if current.is_empty() {
+            if word_len <= width {
+                current.push_str(word);
+            } else {
+                let mut chunk = String::new();
+                for ch in word.chars() {
+                    chunk.push(ch);
+                    if chunk.chars().count() == width {
+                        lines.push(std::mem::take(&mut chunk));
+                    }
+                }
+                current = chunk;
+            }
+            continue;
+        }
+        if current.chars().count() + 1 + word_len <= width {
+            current.push(' ');
+            current.push_str(word);
+        } else {
+            lines.push(std::mem::take(&mut current));
+            if word_len <= width {
+                current.push_str(word);
+            } else {
+                let mut chunk = String::new();
+                for ch in word.chars() {
+                    chunk.push(ch);
+                    if chunk.chars().count() == width {
+                        lines.push(std::mem::take(&mut chunk));
+                    }
+                }
+                current = chunk;
+            }
+        }
+    }
+    if !current.is_empty() {
+        lines.push(current);
+    }
+    if lines.is_empty() {
+        lines.push(String::new());
+    }
+    lines
+}
+
 fn highlight(
     text: &str,
     query: &str,
@@ -847,23 +950,6 @@ fn highlight(
 fn popup_rect(area: Rect) -> Rect {
     let width = (area.width * 76 / 100).clamp(56, 96).min(area.width);
     let height = (area.height * 58 / 100).clamp(12, 24).min(area.height);
-    Rect {
-        x: area.x + (area.width - width) / 2,
-        y: area.y + (area.height - height) / 2,
-        width,
-        height,
-    }
-}
-
-fn centered(percent_x: u16, percent_y: u16, area: Rect) -> Rect {
-    let mut width = area.width * percent_x / 100;
-    let mut height = area.height * percent_y / 100;
-    if !(area.width - width).is_multiple_of(2) {
-        width += 1;
-    }
-    if !(area.height - height).is_multiple_of(2) {
-        height += 1;
-    }
     Rect {
         x: area.x + (area.width - width) / 2,
         y: area.y + (area.height - height) / 2,
@@ -936,4 +1022,21 @@ fn event_loop(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, app: &mut A
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wraps_text_without_losing_words() {
+        let lines = wrap_text("one two three four five", 10);
+        assert_eq!(
+            lines,
+            vec!["one two".to_string(), "three four".to_string(), "five".to_string()]
+        );
+        let lines = wrap_text("abcdefghij", 4);
+        assert_eq!(lines, vec!["abcd".to_string(), "efgh".to_string(), "ij".to_string()]);
+        assert_eq!(wrap_text("", 10), vec![String::new()]);
+    }
 }

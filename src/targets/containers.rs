@@ -35,6 +35,12 @@ impl Target for Containers {
         false
     }
 
+    fn warning(&self) -> Option<&'static str> {
+        Some(
+            "Report only. Container storage is never pruned, so distrobox boxes, images, and volumes stay untouched.",
+        )
+    }
+
     fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
         let mut details = Vec::new();
 
@@ -56,9 +62,11 @@ impl Target for Containers {
             details.push("distrobox not found".into());
         }
 
-        for (label, path) in
-            [("containerd storage", "/var/lib/containerd"), ("docker storage", "/var/lib/docker")]
-        {
+        for (label, path) in [
+            ("containerd storage", "/var/lib/containerd"),
+            ("docker storage", "/var/lib/docker"),
+            ("podman storage", "/var/lib/containers"),
+        ] {
             let path = Path::new(path);
             if path.is_dir() {
                 details.push(format!("{label}: {} (report only)", human(dir_size(path))));

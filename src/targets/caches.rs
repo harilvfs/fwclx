@@ -13,23 +13,28 @@ fn overlaps_browser_cache(path: &Path, browser_caches: &[PathBuf]) -> bool {
 
 fn entries(ctx: &Ctx) -> Vec<PathBuf> {
     let browser_caches = browser::cache_paths(ctx);
-    let Ok(read) = fs::read_dir(&ctx.cache) else {
-        return Vec::new();
-    };
-
     let mut paths = Vec::new();
-    for entry in read.flatten() {
-        let Ok(file_type) = entry.file_type() else {
-            continue;
-        };
-        if file_type.is_symlink() || !(file_type.is_dir() || file_type.is_file()) {
-            continue;
+    if let Ok(read) = fs::read_dir(&ctx.cache) {
+        for entry in read.flatten() {
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            if file_type.is_symlink() || !(file_type.is_dir() || file_type.is_file()) {
+                continue;
+            }
+            let path = entry.path();
+            if overlaps_browser_cache(&path, &browser_caches) {
+                continue;
+            }
+            paths.push(path);
         }
-        let path = entry.path();
-        if overlaps_browser_cache(&path, &browser_caches) {
-            continue;
-        }
-        paths.push(path);
+    }
+
+    let legacy_thumbnails = ctx.home.join(".thumbnails");
+    let legacy_is_dir = fs::symlink_metadata(&legacy_thumbnails)
+        .is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink());
+    if legacy_is_dir && !overlaps_browser_cache(&legacy_thumbnails, &browser_caches) {
+        paths.push(legacy_thumbnails);
     }
     paths.sort();
     paths
@@ -55,7 +60,7 @@ impl Target for Caches {
     }
 
     fn description(&self) -> &'static str {
-        "User cache entries under XDG_CACHE_HOME (browser caches are handled by the opt-in browser target)"
+        "User cache entries under XDG_CACHE_HOME and legacy ~/.thumbnails (browser caches use the opt-in browser target)"
     }
 
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {

@@ -187,12 +187,14 @@ h2{font-size:clamp(29px,3.5vw,42px);line-height:1.08;letter-spacing:-.045em;font
 .cmdline{display:grid;grid-template-columns:13px minmax(0,1fr) 24px;align-items:center;column-gap:8px;min-width:0;padding:8px 8px 8px 11px;border:1px solid var(--line);border-radius:4px;background:var(--bg)}
 .cmdline+.cmdline{margin-top:8px}
 .cmdline::before{content:"$";grid-column:1;grid-row:1;font:12.5px/1.5 var(--mono);color:var(--secondary)}
-.cmdline.multiline{align-items:start;padding-top:9px}
-.cmdline.multiline::before{content:""}
+.cmdline.multiline{grid-template-columns:minmax(0,1fr) 24px;align-items:start;padding-top:9px}
+.cmdline.multiline::before{display:none}
 .cmdline code{grid-column:2;grid-row:1;min-width:0;align-self:center;overflow-x:auto;font:12.5px/1.5 var(--mono);color:var(--fg);white-space:pre;scrollbar-width:thin}
-.cmdline.multiline code{align-self:start;line-height:1.6}
+.cmdline.multiline code{grid-column:1;align-self:start;display:flex;flex-direction:column;line-height:1.6;overflow:visible}
+.cmdline.multiline .cmd-line{display:flex;align-items:baseline;gap:8px;min-width:0}
+.cmdline.multiline .cmd-line::before{content:"$";flex:none;width:13px;font:12.5px/1.6 var(--mono);color:var(--secondary)}
 .copy-btn{grid-column:3;grid-row:1;align-self:center;display:grid;place-items:center;width:24px;height:24px;color:var(--muted);border-radius:3px;transition:color .15s,background .15s}
-.cmdline.multiline .copy-btn{align-self:start;margin-top:1px}
+.cmdline.multiline .copy-btn{grid-column:2;align-self:start;margin-top:1px}
 .copy-btn:hover{color:var(--fg);background:var(--surface-2)}
 .copy-btn .icon{width:15px;height:15px}
 .copy-btn.copied{color:var(--success)}

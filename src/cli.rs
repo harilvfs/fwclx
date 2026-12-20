@@ -204,13 +204,16 @@ pub fn run(cli: Cli) -> Result<()> {
                 let default = if target.safe_default() { "default" } else { "opt-in" };
                 let privilege = if target.privileged(&ctx) { "root" } else { "user" };
                 println!(
-                    "{:<12} {:<32} {:<8} {:<5} {}",
+                    "{:<16} {:<38} {:<8} {:<5} {}",
                     target.id(),
                     target.name(),
                     default,
                     privilege,
                     target.description()
                 );
+                if let Some(warning) = target.warning() {
+                    println!("                 warning: {warning}");
+                }
             }
             Ok(())
         }

@@ -6,6 +6,12 @@ use crate::size::human;
 use crate::target::{Ctx, Target};
 
 pub fn run(ctx: &Ctx, targets: &[Box<dyn Target>], apply: bool, yes: bool) -> Result<()> {
+    for target in targets {
+        if let Some(warning) = target.warning() {
+            println!("warning: {}: {warning}", target.id());
+        }
+    }
+
     if apply && !yes {
         print!("About to delete data for {} target(s). Type 'yes' to continue: ", targets.len());
         io::stdout().flush()?;
@@ -26,6 +32,9 @@ pub fn run(ctx: &Ctx, targets: &[Box<dyn Target>], apply: bool, yes: bool) -> Re
         println!("\n== {} ({}) ==", target.name(), target.id());
         if target.privileged(ctx) {
             println!("  (requires root)");
+        }
+        if let Some(warning) = target.warning() {
+            println!("  warning: {warning}");
         }
         for action in &clean.actions {
             println!("  {action}");

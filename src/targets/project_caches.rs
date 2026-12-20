@@ -122,6 +122,12 @@ impl Target for ProjectCaches {
         false
     }
 
+    fn warning(&self) -> Option<&'static str> {
+        Some(
+            "Opt-in. Removes project-local test, lint, and coverage caches; source files stay untouched.",
+        )
+    }
+
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let mut bytes = 0;
         let mut entries: Vec<(u64, String)> = Vec::new();
