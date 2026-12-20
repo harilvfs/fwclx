@@ -28,6 +28,8 @@ Website and complete documentation:
   <img src="https://raw.githubusercontent.com/harilvfs/fwclx/refs/heads/main/.github/preview.gif" alt="fwclx TUI preview">
 </p>
 
+> Preview by: [vhs](https://github.com/charmbracelet/vhs)
+
 > [!WARNING]
 > fwclx is at a very early stage and has not been tested on every distribution.
 > Take early releases with a pinch of salt, and open an issue if anything
