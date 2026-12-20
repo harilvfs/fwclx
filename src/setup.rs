@@ -191,6 +191,13 @@ fn share_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+fn cargo_home() -> Option<PathBuf> {
+    if let Some(value) = std::env::var_os("CARGO_HOME").filter(|value| !value.is_empty()) {
+        return Some(PathBuf::from(value));
+    }
+    home_dir().map(|home| home.join(".cargo"))
+}
+
 fn binary_candidates() -> Vec<PathBuf> {
     let mut paths = Vec::new();
     if is_termux() {
@@ -198,12 +205,10 @@ fn binary_candidates() -> Vec<PathBuf> {
     } else {
         paths.push(PathBuf::from("/usr/local/bin/fwclx"));
     }
-    if let Some(home) = home_dir() {
-        let cargo_home = std::env::var_os("CARGO_HOME")
-            .filter(|value| !value.is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join(".cargo"));
+    if let Some(cargo_home) = cargo_home() {
         paths.push(cargo_home.join("bin/fwclx"));
+    }
+    if let Some(home) = home_dir() {
         paths.push(home.join(".local/bin/fwclx"));
     }
     paths
@@ -282,9 +287,119 @@ fn remove_entry(path: &Path) -> Result<()> {
     }
 }
 
+fn package_matches_key(package: &str, key: &str) -> bool {
+    key.split_whitespace().next() == Some(package)
+}
+
+fn prune_crates_toml(contents: &str, package: &str) -> Result<Option<String>> {
+    let mut table: toml::Table =
+        contents.parse().context("failed to parse Cargo install metadata")?;
+    let Some(v1) = table.get_mut("v1").and_then(toml::Value::as_table_mut) else {
+        return Ok(None);
+    };
+    let before = v1.len();
+    v1.retain(|key, _| !package_matches_key(package, key));
+    if v1.len() == before {
+        return Ok(None);
+    }
+    let mut rendered =
+        toml::to_string(&table).context("failed to serialize Cargo install metadata")?;
+    if !contents.ends_with('\n') {
+        rendered = rendered.trim_end_matches('\n').to_string();
+    }
+    Ok(Some(rendered))
+}
+
+fn prune_crates2_json(contents: &str, package: &str) -> Result<Option<String>> {
+    let mut value: serde_json::Value =
+        serde_json::from_str(contents).context("failed to parse Cargo install metadata")?;
+    let Some(installs) = value.get_mut("installs").and_then(serde_json::Value::as_object_mut)
+    else {
+        return Ok(None);
+    };
+    let before = installs.len();
+    installs.retain(|key, _| !package_matches_key(package, key));
+    if installs.len() == before {
+        return Ok(None);
+    }
+    let mut rendered =
+        serde_json::to_string(&value).context("failed to serialize Cargo install metadata")?;
+    if contents.ends_with('\n') {
+        rendered.push('\n');
+    }
+    Ok(Some(rendered))
+}
+
+fn push_metadata_update(
+    updates: &mut Vec<(PathBuf, String)>,
+    path: PathBuf,
+    package: &str,
+    prune: fn(&str, &str) -> Result<Option<String>>,
+) -> Result<()> {
+    let contents = match fs::read_to_string(&path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(error).with_context(|| format!("failed to read {}", path.display()));
+        }
+    };
+    if let Some(updated) =
+        prune(&contents, package).with_context(|| format!("failed to parse {}", path.display()))?
+    {
+        updates.push((path, updated));
+    }
+    Ok(())
+}
+
+fn cargo_metadata_updates(package: &str) -> Result<Vec<(PathBuf, String)>> {
+    let Some(cargo_home) = cargo_home() else {
+        return Ok(Vec::new());
+    };
+    let mut updates = Vec::new();
+    push_metadata_update(
+        &mut updates,
+        cargo_home.join(".crates.toml"),
+        package,
+        prune_crates_toml,
+    )?;
+    push_metadata_update(
+        &mut updates,
+        cargo_home.join(".crates2.json"),
+        package,
+        prune_crates2_json,
+    )?;
+    Ok(updates)
+}
+
+fn write_metadata(path: &Path, contents: &str) -> Result<()> {
+    match fs::write(path, contents) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            let temp =
+                std::env::temp_dir().join(format!(".cargo-metadata-{}.tmp", std::process::id()));
+            fs::write(&temp, contents)
+                .with_context(|| format!("failed to write {}", temp.display()))?;
+            let result = (|| -> Result<()> {
+                let mut command = privilege_command("cp")
+                    .context("permission denied and no sudo or doas is available")?;
+                command.arg(&temp).arg(path);
+                let status = command.status().context("failed to run cp")?;
+                if !status.success() {
+                    bail!("failed to update {} ({status})", path.display());
+                }
+                Ok(())
+            })();
+            let _ = fs::remove_file(&temp);
+            result
+        }
+        Err(error) => Err(error).with_context(|| format!("failed to write {}", path.display())),
+    }
+}
+
 pub fn run_uninstall(dry_run: bool, yes: bool, keep_config: bool) -> Result<()> {
     let entries = uninstall_entries(keep_config);
-    if entries.is_empty() {
+    let metadata_updates = cargo_metadata_updates(env!("CARGO_PKG_NAME"))?;
+    if entries.is_empty() && metadata_updates.is_empty() {
         println!("no installed fwclx files found in known locations");
         return Ok(());
     }
@@ -295,6 +410,10 @@ pub fn run_uninstall(dry_run: bool, yes: bool, keep_config: bool) -> Result<()> 
     for entry in &entries {
         let verb = if dry_run { "would remove" } else { "will remove" };
         println!("{verb} {}: {}", entry.label, entry.path.display());
+    }
+    for (path, _) in &metadata_updates {
+        let verb = if dry_run { "would clean" } else { "will clean" };
+        println!("{verb} cargo metadata: {}", path.display());
     }
     if dry_run {
         return Ok(());
@@ -314,6 +433,10 @@ pub fn run_uninstall(dry_run: bool, yes: bool, keep_config: bool) -> Result<()> 
     for entry in &entries {
         remove_entry(&entry.path)?;
         println!("removed {}: {}", entry.label, entry.path.display());
+    }
+    for (path, contents) in &metadata_updates {
+        write_metadata(path, contents)?;
+        println!("cleaned cargo metadata: {}", path.display());
     }
     println!("fwclx uninstalled");
     Ok(())
@@ -429,5 +552,47 @@ mod tests {
         assert!(page.contains("\\fBsetup\\fR"));
         assert!(page.contains("\\fBupdate\\fR"));
         assert!(page.contains("https://github.com/harilvfs/fwclx"));
+    }
+
+    #[test]
+    fn prunes_cargo_install_metadata() {
+        let toml = concat!(
+            "[v1]\n",
+            "\"fwclx 1.0.0 (registry+https://github.com/rust-lang/crates.io-index)\" = [\"fwclx\"]\n",
+            "\"other 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)\" = [\"other\"]\n",
+        );
+        let updated = prune_crates_toml(toml, "fwclx").unwrap().unwrap();
+        assert!(!updated.contains("fwclx 1.0.0"));
+        assert!(updated.contains("other 0.1.0"));
+        assert!(prune_crates_toml(&updated, "fwclx").unwrap().is_none());
+
+        let json = concat!(
+            "{\"installs\":{",
+            "\"fwclx 1.0.0 (registry+https://github.com/rust-lang/crates.io-index)\":{\"bins\":[\"fwclx\"]},",
+            "\"other 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)\":{\"bins\":[\"other\"]}",
+            "}}",
+        );
+        let updated = prune_crates2_json(json, "fwclx").unwrap().unwrap();
+        let value: serde_json::Value = serde_json::from_str(&updated).unwrap();
+        let installs = value["installs"].as_object().unwrap();
+        assert_eq!(installs.len(), 1);
+        assert!(
+            installs.contains_key(
+                "other 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)"
+            )
+        );
+        assert!(prune_crates2_json(&updated, "fwclx").unwrap().is_none());
+    }
+
+    #[test]
+    fn only_matches_exact_cargo_package_names() {
+        assert!(package_matches_key(
+            "fwclx",
+            "fwclx 1.0.0 (registry+https://github.com/rust-lang/crates.io-index)"
+        ));
+        assert!(!package_matches_key(
+            "fwclx-extra",
+            "fwclx 1.0.0 (registry+https://github.com/rust-lang/crates.io-index)"
+        ));
     }
 }

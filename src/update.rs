@@ -358,15 +358,48 @@ fn run_builtin_update() -> Result<()> {
     Ok(())
 }
 
+fn parse_version_output(output: &str) -> Option<String> {
+    let version = output.split_whitespace().last()?.trim_start_matches('v');
+    (!version.is_empty()).then(|| version.to_string())
+}
+
+fn installed_version(binary: &str) -> Option<String> {
+    let running = env!("CARGO_PKG_VERSION");
+    let candidate = std::env::var_os("PATH").and_then(|paths| {
+        std::env::split_paths(&paths).map(|dir| dir.join(binary)).find(|path| path.is_file())
+    })?;
+    let same_exe = candidate
+        .canonicalize()
+        .ok()
+        .zip(std::env::current_exe().ok().and_then(|exe| exe.canonicalize().ok()))
+        .is_some_and(|(candidate, current)| candidate == current);
+    if same_exe {
+        return Some(running.to_string());
+    }
+    Command::new(&candidate)
+        .arg("--version")
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .and_then(|output| parse_version_output(&String::from_utf8_lossy(&output.stdout)))
+}
+
 pub fn run_check_update() -> Result<()> {
     println!("Checking for updates...");
     let tag = latest_tag(&api_client()).context("failed to check for updates")?;
-    let current = env!("CARGO_PKG_VERSION");
     let latest = tag.trim_start_matches('v');
+
+    let Some(current) = installed_version("fwclx") else {
+        println!("Current version: not installed");
+        println!("Latest version: {latest}");
+        println!("\nfwclx is not installed.");
+        return Ok(());
+    };
+
     println!("Current version: {current}");
     println!("Latest version: {latest}");
 
-    match compare_versions(latest, current) {
+    match compare_versions(latest, &current) {
         Some(Ordering::Greater) | None => {
             println!("\nUpdate available!");
             println!("Run 'fwclx update' to update to the latest version.");
@@ -433,6 +466,13 @@ mod tests {
         let digest = Sha256::digest(bytes);
         let expected = digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
         verify_checksum(bytes, &expected).unwrap();
+    }
+
+    #[test]
+    fn parses_installed_version_output() {
+        assert_eq!(parse_version_output("fwclx 1.3.0\n").as_deref(), Some("1.3.0"));
+        assert_eq!(parse_version_output("v1.3.0\n").as_deref(), Some("1.3.0"));
+        assert_eq!(parse_version_output(""), None);
     }
 
     #[test]
