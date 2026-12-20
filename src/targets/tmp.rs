@@ -9,8 +9,22 @@ use anyhow::Result;
 
 pub struct Tmp;
 
-const ROOTS: [&str; 2] = ["/tmp", "/var/tmp"];
 const MAX_AGE_DAYS: u64 = 10;
+
+fn roots() -> Vec<PathBuf> {
+    let mut roots = vec![PathBuf::from("/tmp"), PathBuf::from("/var/tmp")];
+    let prefix = std::env::var_os("PREFIX")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/data/data/com.termux/files/usr"));
+    let termux_tmp = prefix.join("tmp");
+    if termux_tmp.is_dir() {
+        roots.push(termux_tmp);
+    }
+    roots.sort();
+    roots.dedup();
+    roots
+}
 
 fn is_protected_name(name: &str) -> bool {
     name.starts_with('.')
@@ -125,8 +139,8 @@ fn stale_entries() -> Option<Vec<PathBuf>> {
     let open = open_paths()?;
 
     let mut found = Vec::new();
-    for root in ROOTS {
-        let root = Path::new(root);
+    for root in roots() {
+        let root = Path::new(&root);
         let Ok(entries) = fs::read_dir(root) else {
             continue;
         };
@@ -165,7 +179,7 @@ impl Target for Tmp {
     }
 
     fn description(&self) -> &'static str {
-        "Current user's unused files in /tmp and /var/tmp older than 10 days"
+        "Current user's unused files in /tmp, /var/tmp, and Termux $PREFIX/tmp older than 10 days"
     }
 
     fn scan(&self, _ctx: &Ctx) -> Result<Scan> {

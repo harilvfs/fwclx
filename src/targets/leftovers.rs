@@ -87,6 +87,12 @@ impl Target for Leftovers {
         false
     }
 
+    fn warning(&self) -> Option<&'static str> {
+        Some(
+            "Report only. Review downloaded package and installer files in Downloads and delete them manually.",
+        )
+    }
+
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let directory = downloads_dir(ctx);
         if !directory.is_dir() {

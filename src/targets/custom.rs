@@ -243,6 +243,12 @@ impl Target for Custom {
         false
     }
 
+    fn warning(&self) -> Option<&'static str> {
+        Some(
+            "Opt-in. Deletes only paths explicitly listed in ~/.config/fwclx/paths.toml; protected locations are refused.",
+        )
+    }
+
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let (paths, ignored) = resolve(ctx)?;
         let mut bytes = 0;

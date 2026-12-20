@@ -15,9 +15,10 @@
 Cross-distribution cleanup CLI with a mouse-driven TUI and a built-in popup
 terminal for Linux distributions and Termux.
 
-fwclx scans package caches, build artifacts, logs, and developer caches, then
-reports every target and its reclaimable size. Nothing is deleted unless you
-pass `--apply` or confirm inside the TUI, and destructive actions ask for
+fwclx scans package caches, build artifacts, logs, app and game caches, and
+developer caches, then reports every target and its reclaimable size. Nothing is
+deleted unless you pass `--apply` or confirm inside the TUI. Opt-in and risky
+targets print a warning before running, and destructive actions ask for
 confirmation first.
 
 Website and complete documentation:

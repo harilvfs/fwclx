@@ -133,7 +133,11 @@
       if (!button) return;
       const code = button.closest('.cmdline, .mini-command')?.querySelector('code');
       if (!code) return;
-      copyText(code.textContent.trim().replace(/^\$\s+/, ''))
+      const lines = Array.from(code.querySelectorAll('.cmd-line'));
+      const text = lines.length
+        ? lines.map((line) => line.textContent.trim()).join('\n')
+        : code.textContent.trim().replace(/^\$\s+/, '');
+      copyText(text)
         .then(() => {
           markCopied(button);
           toast('Copied');

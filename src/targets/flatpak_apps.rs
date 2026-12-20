@@ -56,6 +56,12 @@ impl Target for FlatpakApps {
         false
     }
 
+    fn warning(&self) -> Option<&'static str> {
+        Some(
+            "Opt-in. Removes only per-app cache directories under ~/.var/app; app data, config, and saves stay untouched.",
+        )
+    }
+
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let mut bytes = 0;
         let mut details = Vec::new();

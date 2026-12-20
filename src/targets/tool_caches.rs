@@ -12,6 +12,43 @@ fn env_path(key: &str) -> Option<PathBuf> {
     std::env::var_os(key).filter(|value| !value.is_empty()).map(PathBuf::from)
 }
 
+fn env_path_list(key: &str) -> Vec<PathBuf> {
+    std::env::var_os(key)
+        .filter(|value| !value.is_empty())
+        .map(|value| std::env::split_paths(&value).collect())
+        .unwrap_or_default()
+}
+
+fn conda_caches(ctx: &Ctx) -> Vec<PathBuf> {
+    let mut paths = env_path_list("CONDA_PKGS_DIRS");
+    for name in ["miniconda3", "anaconda3", "miniforge3", "mambaforge", "micromamba"] {
+        paths.push(ctx.home.join(name).join("pkgs"));
+    }
+    paths.push(ctx.home.join(".conda/pkgs"));
+    if let Some(exe) = env_path("CONDA_EXE")
+        && let Some(base) = exe.parent().and_then(Path::parent)
+    {
+        paths.push(base.join("pkgs"));
+    }
+    paths
+}
+
+fn ruby_caches(ctx: &Ctx) -> Vec<PathBuf> {
+    let mut paths = vec![ctx.home.join(".bundle/cache"), ctx.home.join(".gem/specs")];
+    for root in [ctx.home.join(".gem/ruby"), ctx.home.join(".local/share/gem/ruby")] {
+        let Ok(entries) = fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let cache = entry.path().join("cache");
+            if cache.is_dir() {
+                paths.push(cache);
+            }
+        }
+    }
+    paths
+}
+
 fn go_env(key: &str) -> Option<PathBuf> {
     run_capture("go", &["env", key])
         .map(|value| PathBuf::from(value.trim()))
@@ -95,6 +132,27 @@ fn candidates(ctx: &Ctx) -> Vec<PathBuf> {
         paths.push(path);
     }
 
+    paths.extend(conda_caches(ctx));
+    paths.extend(ruby_caches(ctx));
+
+    for path in [
+        env_path("PNPM_STORE_DIR"),
+        Some(ctx.data.join("pnpm/store")),
+        Some(ctx.home.join(".pnpm-store")),
+        Some(ctx.home.join(".cabal/packages")),
+        Some(ctx.home.join(".stack/snapshots")),
+        Some(ctx.home.join(".stack/indices")),
+        Some(ctx.home.join(".opam/download-cache")),
+        Some(ctx.home.join(".ivy2/cache")),
+        Some(ctx.home.join(".pub-cache")),
+        Some(ctx.home.join(".ollama/models")),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        paths.push(path);
+    }
+
     paths
 }
 
@@ -157,11 +215,17 @@ impl Target for ToolCaches {
     }
 
     fn description(&self) -> &'static str {
-        "Go, Gradle, Maven, NuGet, Composer, Bazel, ccache, and sccache caches outside XDG_CACHE_HOME"
+        "Go, Conda, Gradle, Maven, NuGet, Composer, Bazel, pnpm, Ruby, Haskell, OCaml, Dart, ML model, ccache, and sccache caches outside XDG_CACHE_HOME"
     }
 
     fn safe_default(&self) -> bool {
         false
+    }
+
+    fn warning(&self) -> Option<&'static str> {
+        Some(
+            "Opt-in. Removes dependency/model caches that will be re-downloaded or rebuilt on demand.",
+        )
     }
 
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {

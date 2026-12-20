@@ -103,7 +103,7 @@
 
         <ul class="hero-facts" aria-label="fwclx at a glance">
           <li><strong>Dry run by default</strong><span>Nothing changes until you confirm</span></li>
-          <li><strong>24 built-in targets</strong><span>Packages, builds, logs, and user caches</span></li>
+          <li><strong>31 built-in targets</strong><span>Packages, builds, logs, apps, games, and user caches</span></li>
           <li><strong>9 TUI themes</strong><span>Matching palettes for terminal and site</span></li>
           <li><strong>One Rust binary</strong><span>No daemon or runtime to manage</span></li>
         </ul>
@@ -274,7 +274,7 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
 
         <article class="feature-card">
           <h3>Privilege and risk at a glance</h3>
-          <p>Rows carry inline tags so you can see what needs elevation and what is enabled only on request.</p>
+          <p>Rows carry inline tags so you can see what needs elevation and what is enabled only on request. Opt-in and risky targets print a warning before cleanup runs.</p>
           <div class="tag-showcase" aria-hidden="true">
             <span class="tag tag-root">(root)</span>
             <span class="tag tag-safe">(safe)</span>
@@ -319,7 +319,7 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
           </article>
           <article class="guard-item">
             <h3>Containers stay whole</h3>
-            <p>Podman, Docker, containerd, and Distrobox are report only. Storage is never pruned, so distrobox boxes, images, and volumes remain untouched.</p>
+            <p><code>containers</code> is report only and never prunes storage. The opt-in <code>container-cache</code> target only prunes Docker/Podman build cache and dangling images; containers, networks, and volumes remain untouched.</p>
           </article>
           <article class="guard-item">
             <h3>Ostree stays bootable</h3>
@@ -351,7 +351,9 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
         <li><code>flatpak-apps</code> only removes cache directories under <code>~/.var/app</code>, leaving app data and config alone.</li>
         <li><code>builds</code> only removes <code>target/</code> next to a <code>Cargo.toml</code> and <code>node_modules/</code> next to a <code>package.json</code>, and skips the directory containing the running binary.</li>
         <li><code>journal</code> and <code>user-journal</code> keep the most recent 200 MiB. <code>tmp</code> only removes current-user files older than 10 days.</li>
-        <li><code>browser</code>, <code>tool-caches</code>, <code>test-caches</code>, <code>containers</code>, <code>leftovers</code>, and <code>custom</code> are opt-in; <code>containers</code> and <code>leftovers</code> are report only.</li>
+        <li><code>browser</code>, <code>app-caches</code>, <code>game-caches</code>, <code>desktop-index</code>, <code>tool-caches</code>, <code>test-caches</code>, <code>container-cache</code>, <code>containers</code>, <code>orphans</code>, <code>leftovers</code>, and <code>custom</code> are opt-in.</li>
+        <li>All opt-in targets print a warning before running and still require explicit confirmation. <code>orphans</code>, <code>containers</code>, and <code>leftovers</code> are report only.</li>
+        <li><code>system-caches</code> is opt-in, requires root, and only removes an allowlist of regenerable directories under <code>/var/cache</code>; package databases and debconf data are never touched.</li>
         <li>Privileged actions run directly as root, or through <code>sudo</code> or <code>doas</code> when available. Termux commands run as the user without root.</li>
       </ul>
     </section>
@@ -424,10 +426,10 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
           </div>
           <p>Clone the repository and run the binary straight from the release build.</p>
           <div class="cmdline multiline">
-            <code>git clone https://github.com/harilvfs/fwclx.git
-cd fwclx
-cargo build --release
-./build/release/fwclx</code>
+            <code><span class="cmd-line">git clone https://github.com/harilvfs/fwclx.git</span>
+<span class="cmd-line">cd fwclx</span>
+<span class="cmd-line">cargo build --release</span>
+<span class="cmd-line">./build/release/fwclx</span></code>
             <button class="copy-btn" type="button" aria-label="Copy build commands"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
         </article>
@@ -586,12 +588,12 @@ cargo build --release
 
       <div class="target-toolbar">
         <div class="target-filters" role="group" aria-label="Filter targets">
-          <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All <span>24</span></button>
-          <button class="filter-btn" type="button" data-filter="safe" aria-pressed="false">Safe <span>10</span></button>
-          <button class="filter-btn" type="button" data-filter="root" aria-pressed="false">Root <span>7</span></button>
-          <button class="filter-btn" type="button" data-filter="opt-in" aria-pressed="false">Opt-in <span>7</span></button>
+          <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All <span>31</span></button>
+          <button class="filter-btn" type="button" data-filter="safe" aria-pressed="false">Safe <span>11</span></button>
+          <button class="filter-btn" type="button" data-filter="root" aria-pressed="false">Root <span>8</span></button>
+          <button class="filter-btn" type="button" data-filter="opt-in" aria-pressed="false">Opt-in <span>12</span></button>
         </div>
-        <p class="target-count" id="target-count" aria-live="polite">Showing 24 of 24 targets</p>
+        <p class="target-count" id="target-count" aria-live="polite">Showing 31 of 31 targets</p>
       </div>
 
       <div class="target-ledger" id="target-ledger">
@@ -616,8 +618,12 @@ cargo build --release
           <p>Rotated logs and crash files under <code>XDG_STATE_HOME</code>.</p>
         </article>
         <article class="target-item" data-tag="safe">
+          <div class="target-head"><span class="target-name">home-logs</span><span class="tag tag-safe">(safe)</span></div>
+          <p>Old <code>~/.xsession-errors</code>, rotated Xorg logs, and crash files under <code>~/.local/share</code>.</p>
+        </article>
+        <article class="target-item" data-tag="safe">
           <div class="target-head"><span class="target-name">caches</span><span class="tag tag-safe">(safe)</span></div>
-          <p>User cache entries under <code>XDG_CACHE_HOME</code>, leaving browser caches for the opt-in target.</p>
+          <p>User cache entries under <code>XDG_CACHE_HOME</code> and legacy <code>~/.thumbnails</code>, leaving browser caches for the opt-in target.</p>
         </article>
         <article class="target-item" data-tag="safe">
           <div class="target-head"><span class="target-name">dev-caches</span><span class="tag tag-safe">(safe)</span></div>
@@ -625,7 +631,7 @@ cargo build --release
         </article>
         <article class="target-item" data-tag="opt-in">
           <div class="target-head"><span class="target-name">tool-caches</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Go, Gradle, Maven, NuGet, Composer, Bazel, ccache, and sccache caches outside <code>XDG_CACHE_HOME</code>.</p>
+          <p>Go, Conda, Gradle, Maven, NuGet, Composer, Bazel, pnpm, Ruby, Haskell, OCaml, Dart, ML model, ccache, and sccache caches outside <code>XDG_CACHE_HOME</code>.</p>
         </article>
         <article class="target-item" data-tag="safe">
           <div class="target-head"><span class="target-name">cargo</span><span class="tag tag-safe">(safe)</span></div>
@@ -648,6 +654,10 @@ cargo build --release
           <p>Installed rustup toolchains that are neither default nor pinned by a project.</p>
         </article>
         <article class="target-item" data-tag="root">
+          <div class="target-head"><span class="target-name">system-caches</span><span class="tag tag-root">(root)</span></div>
+          <p>Opt-in. Regenerable allowlisted caches under <code>/var/cache</code> such as appstream, PackageKit, fwupd, fontconfig, man, and swcatalog.</p>
+        </article>
+        <article class="target-item" data-tag="root">
           <div class="target-head"><span class="target-name">flatpak</span><span class="tag tag-root">(root)</span></div>
           <p>Unused Flatpak runtimes from user and system installations.</p>
         </article>
@@ -665,7 +675,7 @@ cargo build --release
         </article>
         <article class="target-item" data-tag="safe">
           <div class="target-head"><span class="target-name">tmp</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Current user's unused files in <code>/tmp</code> and <code>/var/tmp</code> older than 10 days.</p>
+          <p>Current user's unused files in <code>/tmp</code>, <code>/var/tmp</code>, and Termux <code>$PREFIX/tmp</code> older than 10 days.</p>
         </article>
         <article class="target-item" data-tag="root">
           <div class="target-head"><span class="target-name">root-caches</span><span class="tag tag-root">(root)</span></div>
@@ -674,6 +684,26 @@ cargo build --release
         <article class="target-item" data-tag="opt-in">
           <div class="target-head"><span class="target-name">browser</span><span class="tag tag-opt">(opt-in)</span></div>
           <p>Installed browser caches detected from desktop entries.</p>
+        </article>
+        <article class="target-item" data-tag="opt-in">
+          <div class="target-head"><span class="target-name">app-caches</span><span class="tag tag-opt">(opt-in)</span></div>
+          <p>Electron and desktop app cache directories under <code>~/.config</code> and <code>~/.local/share</code>; app data and settings stay untouched.</p>
+        </article>
+        <article class="target-item" data-tag="opt-in">
+          <div class="target-head"><span class="target-name">game-caches</span><span class="tag tag-opt">(opt-in)</span></div>
+          <p>Steam shader caches and partial download or temp directories, including Flatpak Steam.</p>
+        </article>
+        <article class="target-item" data-tag="opt-in">
+          <div class="target-head"><span class="target-name">desktop-index</span><span class="tag tag-opt">(opt-in)</span></div>
+          <p>KDE Baloo and GNOME Tracker index databases; they rebuild automatically.</p>
+        </article>
+        <article class="target-item" data-tag="opt-in">
+          <div class="target-head"><span class="target-name">container-cache</span><span class="tag tag-opt">(opt-in)</span></div>
+          <p>Prunes Docker/Podman build cache and dangling images only; containers, networks, and volumes stay untouched.</p>
+        </article>
+        <article class="target-item" data-tag="opt-in">
+          <div class="target-head"><span class="target-name">orphans</span><span class="tag tag-opt">(opt-in)</span></div>
+          <p>Report only. Reviews orphaned packages and unneeded dependencies; fwclx never removes packages.</p>
         </article>
         <article class="target-item" data-tag="opt-in">
           <div class="target-head"><span class="target-name">containers</span><span class="tag tag-opt">(opt-in)</span></div>
@@ -744,13 +774,13 @@ cargo build --release
 
       <div class="dev-band">
         <div class="cmdline multiline">
-          <code>cargo build --release
-cargo xtask ci         # fmt check, clippy, tests, cargo deny, taplo
-cargo xtask fmt        # format the code
-cargo xtask clippy     # clippy with warnings denied
-cargo xtask manpages   # generate man/fwclx.1 locally
-cargo xtask test       # run tests
-cargo xtask typos      # spellcheck</code>
+          <code><span class="cmd-line">cargo build --release</span>
+<span class="cmd-line">cargo xtask ci         # fmt check, clippy, tests, cargo deny, taplo</span>
+<span class="cmd-line">cargo xtask fmt        # format the code</span>
+<span class="cmd-line">cargo xtask clippy     # clippy with warnings denied</span>
+<span class="cmd-line">cargo xtask manpages   # generate man/fwclx.1 locally</span>
+<span class="cmd-line">cargo xtask test       # run tests</span>
+<span class="cmd-line">cargo xtask typos      # spellcheck</span></code>
           <button class="copy-btn" type="button" aria-label="Copy development commands"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
         </div>
         <div class="dev-copy">

@@ -46,6 +46,10 @@ pub trait Target: Send {
         true
     }
 
+    fn warning(&self) -> Option<&'static str> {
+        None
+    }
+
     fn privileged(&self, _ctx: &Ctx) -> bool {
         false
     }
