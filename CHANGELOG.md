@@ -2,6 +2,23 @@
 
 Cross-distribution Linux cleanup CLI with a mouse-driven TUI and a built-in popup terminal.
 
+## [1.3.1](https://github.com/harilvfs/fwclx/compare/v1.3.0...v1.3.1) - 2026-12-20
+
+
+### 🐛 Bug Fixes
+
+
+- [5f9a65e](https://github.com/harilvfs/fwclx/commit/5f9a65ecdc72c1d9129b2571c19d24e784b09169) Clean cargo metadata and check installed version by @harilvfs
+
+
+
+### 📚 Documentation
+
+
+- [be51400](https://github.com/harilvfs/fwclx/commit/be51400f859e56354397f1e3c76646da4a2e330d)  *(readme)* Add preview credit to vhs by @harilvfs
+
+
+
 ## [1.3.0](https://github.com/harilvfs/fwclx/compare/v1.2.0...v1.3.0) - 2026-12-20
 
 
