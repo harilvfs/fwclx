@@ -449,7 +449,14 @@ impl App {
         ]);
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(theme.secondary));
+            .border_style(Style::default().fg(theme.secondary))
+            .title_top(
+                Line::from(Span::styled(
+                    format!(" v{} ", env!("CARGO_PKG_VERSION")),
+                    Style::default().fg(theme.primary).add_modifier(Modifier::BOLD),
+                ))
+                .right_aligned(),
+            );
         frame.render_widget(Paragraph::new(line).block(block), area);
     }
 
