@@ -23,8 +23,8 @@ use ratatui::{Frame, Terminal};
 use crate::pty::{PopupEvent, PtyPopup};
 use crate::size::human;
 use crate::target::{Category, Ctx};
-use crate::targets;
 use crate::theme::{self, Theme};
+use crate::{scroll, targets};
 
 pub struct Options {
     pub no_mouse: bool,
@@ -184,6 +184,15 @@ impl App {
 
     fn dot(&self) -> &'static str {
         if self.ascii { " | " } else { " · " }
+    }
+
+    fn scrollbar_style(&self, thumb: Color) -> scroll::ScrollbarStyle {
+        scroll::ScrollbarStyle {
+            ascii: self.ascii,
+            track: Style::default().fg(self.theme.secondary),
+            thumb: Style::default().fg(thumb).add_modifier(Modifier::BOLD),
+            arrow: Style::default().fg(self.theme.secondary).add_modifier(Modifier::BOLD),
+        }
     }
 
     fn border_set(&self) -> ratatui::symbols::border::Set<'_> {
@@ -1036,6 +1045,7 @@ impl App {
             format!(" {}{}filter: {} ", title_bits.join(sep), sep, self.filter)
         };
 
+        let scroll_needed = self.visible.len() > inner_height && inner_height > 0;
         let block = Block::default()
             .borders(Borders::ALL)
             .border_set(self.border_set())
@@ -1046,7 +1056,25 @@ impl App {
             ));
         let inner = block.inner(area);
         frame.render_widget(block, area);
-        frame.render_widget(List::new(items), inner);
+        let content_width = inner.width.saturating_sub(u16::from(scroll_needed));
+        let content_area = Rect { width: content_width, ..inner };
+        frame.render_widget(List::new(items), content_area);
+        if scroll_needed && inner.width > 0 {
+            let scroll_area = Rect {
+                x:      inner.x + inner.width - 1,
+                y:      inner.y,
+                width:  1,
+                height: inner.height,
+            };
+            scroll::render_vertical(
+                frame.buffer_mut(),
+                scroll_area,
+                self.visible.len(),
+                inner_height,
+                self.offset,
+                self.scrollbar_style(theme.accent),
+            );
+        }
         self.paint_selection(frame);
     }
 
@@ -1063,9 +1091,10 @@ impl App {
             return;
         }
 
+        let scroll_needed = self.visible.len() > inner_height && inner_height > 0;
         let y = area.y + 1 + (self.selected - self.offset) as u16;
         let left = area.x + 1;
-        let right = area.x + area.width - 2;
+        let right = area.x + area.width - if scroll_needed { 3 } else { 2 };
         let style = Style::default().fg(self.theme.accent).bg(self.theme.primary);
 
         let buf = frame.buffer_mut();
@@ -1360,8 +1389,28 @@ impl App {
         self.help_max_scroll = max_scroll;
         self.help_scroll = self.help_scroll.min(max_scroll);
 
+        let help_len = lines.len();
+        let content_area = inner;
+        let content_width = content_area.width.saturating_sub(u16::from(max_scroll > 0));
+        let text_area = Rect { width: content_width, ..content_area };
         let content = Paragraph::new(lines).scroll((self.help_scroll, 0));
-        frame.render_widget(content, inner);
+        frame.render_widget(content, text_area);
+        if max_scroll > 0 && content_area.width > 0 {
+            let scroll_area = Rect {
+                x:      content_area.x + content_area.width - 1,
+                y:      content_area.y,
+                width:  1,
+                height: content_area.height,
+            };
+            scroll::render_vertical(
+                frame.buffer_mut(),
+                scroll_area,
+                help_len,
+                content_area.height as usize,
+                self.help_scroll as usize,
+                self.scrollbar_style(theme.accent),
+            );
+        }
     }
 
     fn draw_confirm(&mut self, frame: &mut Frame, state: &ConfirmState) {
@@ -1539,7 +1588,23 @@ impl App {
             vec![actions]
         };
 
-        frame.render_widget(Paragraph::new(body).scroll((self.confirm_scroll, 0)), chunks[0]);
+        let body_area = chunks[0];
+        let body_len = body.len();
+        let body_chunks = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints([Constraint::Min(1), Constraint::Length(1)])
+            .split(body_area);
+        frame.render_widget(Paragraph::new(body).scroll((self.confirm_scroll, 0)), body_chunks[0]);
+        if self.confirm_max_scroll > 0 && body_chunks[1].width > 0 && body_chunks[1].height > 0 {
+            scroll::render_vertical(
+                frame.buffer_mut(),
+                body_chunks[1],
+                body_len,
+                body_height,
+                self.confirm_scroll as usize,
+                self.scrollbar_style(theme.accent),
+            );
+        }
         frame.render_widget(Paragraph::new(footer_lines), chunks[1]);
     }
 
@@ -1617,7 +1682,28 @@ impl App {
         let list = List::new(items);
         let mut state = ListState::default();
         state.select(Some(index));
-        frame.render_stateful_widget(list, chunks[1], &mut state);
+        let list_area = chunks[1];
+        let list_height = list_area.height as usize;
+        let scroll_needed = theme::NAMES.len() > list_height && list_height > 0;
+        let content_width = list_area.width.saturating_sub(u16::from(scroll_needed));
+        let content_area = Rect { width: content_width, ..list_area };
+        frame.render_stateful_widget(list, content_area, &mut state);
+        if scroll_needed && list_area.width > 0 {
+            let scroll_area = Rect {
+                x:      list_area.x + list_area.width - 1,
+                y:      list_area.y,
+                width:  1,
+                height: list_area.height,
+            };
+            scroll::render_vertical(
+                frame.buffer_mut(),
+                scroll_area,
+                theme::NAMES.len(),
+                list_height,
+                state.offset(),
+                self.scrollbar_style(theme.accent),
+            );
+        }
 
         let help = Paragraph::new(Line::from(vec![
             Span::styled(" j/k ", Style::default().fg(theme.secondary)),

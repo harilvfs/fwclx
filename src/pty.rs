@@ -14,6 +14,7 @@ use ratatui::widgets::{Block, Clear, Widget};
 use tui_term::widget::PseudoTerminal;
 use vt100_ctt::Parser;
 
+use crate::scroll;
 use crate::theme::Theme;
 
 const SCROLLBACK_LEN: usize = 2000;
@@ -316,13 +317,43 @@ impl PtyPopup {
         };
 
         let inner = block.inner(area);
-        self.sync_parser(inner.width, inner.height);
+        let gutter = inner.width > 1;
+        let terminal = Rect {
+            width: inner.width.saturating_sub(u16::from(gutter)),
+            height: inner.height,
+            ..inner
+        };
+        self.sync_parser(terminal.width.max(1), terminal.height);
 
         Clear.render(area, buf);
         block.render(area, buf);
 
         if let Some(parser) = self.parser.as_ref() {
-            PseudoTerminal::new(parser.screen()).render(inner, buf);
+            PseudoTerminal::new(parser.screen()).render(terminal, buf);
+        }
+
+        if self.actual_max > 0 && gutter && inner.height > 0 {
+            let scroll_area = Rect {
+                x:      inner.x + inner.width - 1,
+                y:      inner.y,
+                width:  1,
+                height: inner.height,
+            };
+            let style = scroll::ScrollbarStyle {
+                ascii: self.ascii,
+                track: Style::default().fg(theme.secondary),
+                thumb: Style::default().fg(theme.accent).add_modifier(Modifier::BOLD),
+                arrow: Style::default().fg(theme.secondary).add_modifier(Modifier::BOLD),
+            };
+            let position = self.actual_max.saturating_sub(self.scroll_offset);
+            scroll::render_vertical(
+                buf,
+                scroll_area,
+                inner.height as usize + self.actual_max,
+                inner.height as usize,
+                position,
+                style,
+            );
         }
     }
 }

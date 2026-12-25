@@ -6,6 +6,7 @@ mod doctor;
 mod history;
 mod output;
 mod pty;
+mod scroll;
 pub mod setup;
 mod size;
 mod target;
