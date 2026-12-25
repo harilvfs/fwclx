@@ -2,6 +2,8 @@ mod clean;
 pub mod cli;
 mod config;
 mod distro;
+mod history;
+mod output;
 mod pty;
 pub mod setup;
 mod size;

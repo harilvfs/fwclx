@@ -5,9 +5,11 @@ use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use serde_json::json;
 
+use crate::clean::{self, Options as CleanOptions};
 use crate::distro::Distro;
+use crate::output::{ColorChoice, Output};
 use crate::target::{self, Category, Target};
-use crate::{clean, config, setup, size, targets, theme, tui, update};
+use crate::{config, history, setup, size, targets, theme, tui, update};
 
 #[derive(Parser)]
 #[command(
@@ -26,6 +28,19 @@ pub struct Cli {
         help = "Set and persist the TUI theme, or `default` to reset"
     )]
     pub set_theme: Option<String>,
+    #[arg(
+        long,
+        global = true,
+        value_enum,
+        default_value_t = ColorChoice::Auto,
+        value_name = "WHEN",
+        help = "Colorize output: auto, always, or never (also respects NO_COLOR)"
+    )]
+    pub color:     ColorChoice,
+    #[arg(long, short = 'q', global = true, help = "Suppress non-essential output")]
+    pub quiet:     bool,
+    #[arg(long, global = true, help = "Show extra context such as distro and config paths")]
+    pub verbose:   bool,
 }
 
 #[derive(Subcommand)]
@@ -75,6 +90,9 @@ pub enum Command {
         /// skip the confirmation prompt
         #[arg(long, short = 'y')]
         yes:        bool,
+        /// output json
+        #[arg(long)]
+        json:       bool,
         /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
         roots:      Vec<PathBuf>,
@@ -93,12 +111,24 @@ pub enum Command {
         /// move eligible custom paths to the xdg trash instead of deleting them
         #[arg(long)]
         trash:      bool,
+        /// do not append this run to cleanup history
+        #[arg(long, hide = true)]
+        no_history: bool,
     },
     /// browse targets in a tui
     Tui {
         /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
         roots: Vec<PathBuf>,
+    },
+    /// show recent cleanup runs
+    History {
+        /// output json
+        #[arg(long)]
+        json:  bool,
+        /// show at most this many entries (default: 20)
+        #[arg(long, value_name = "N")]
+        limit: Option<usize>,
     },
     /// inspect or validate fwclx configuration files
     Config {
@@ -359,6 +389,8 @@ fn run_config(ctx: &target::Ctx, path: bool, check: bool, edit: bool) -> Result<
 }
 
 pub fn run(cli: Cli) -> Result<()> {
+    let output = Output::new(cli.color, cli.quiet, cli.verbose);
+
     if !matches!(&cli.command, Some(Command::Uninstall { .. })) {
         let config = xdg_home("XDG_CONFIG_HOME", &home_dir(), ".config");
         if let Err(error) = targets::custom::ensure_config(&config) {
@@ -482,16 +514,41 @@ pub fn run(cli: Cli) -> Result<()> {
                     .collect();
                 println!("{}", serde_json::to_string_pretty(&out)?);
             } else {
-                println!("Distro: {} ({})\n", ctx.distro.pretty, ctx.distro.id);
+                if output.verbose {
+                    println!(
+                        "{}",
+                        output.dim(format!("config: {}", ctx.config.join("fwclx").display()))
+                    );
+                }
+                if !output.quiet {
+                    println!("Distro: {} ({})\n", ctx.distro.pretty, ctx.distro.id);
+                } else if output.verbose {
+                    println!("Distro: {} ({})", ctx.distro.pretty, ctx.distro.id);
+                }
                 let mut total = 0u64;
                 for (id, name, _category, _tags, scan) in &rows {
-                    println!("{:<12} {:>10}  {}", id, size::human(scan.bytes), name);
-                    for detail in &scan.details {
-                        println!("             {detail}");
+                    if output.quiet {
+                        println!("{:<12} {}", id, size::human(scan.bytes));
+                    } else {
+                        println!(
+                            "{} {:>10}  {}",
+                            output.accent(format!("{:<12}", id)),
+                            size::human(scan.bytes),
+                            name
+                        );
+                        for detail in &scan.details {
+                            println!("             {detail}");
+                        }
                     }
                     total += scan.bytes;
                 }
-                println!("\nTotal reclaimable: {}", size::human(total));
+                if !output.quiet {
+                    println!(
+                        "\n{} {}",
+                        output.bold("Total reclaimable:"),
+                        output.warning(size::human(total))
+                    );
+                }
             }
             Ok(())
         }
@@ -499,20 +556,27 @@ pub fn run(cli: Cli) -> Result<()> {
             targets: ids,
             apply,
             yes,
+            json,
             roots,
             excludes,
             older_than,
             keep,
             category,
             trash,
+            no_history,
         } => {
             let ctx = context(roots, excludes, older_than, keep, trash)?;
             let selected = select(&ids, category, &ctx)?;
-            clean::run(&ctx, &selected, apply, yes)
+            let options = CleanOptions { apply, yes, json, record_history: !no_history, output };
+            clean::run(&ctx, &selected, &options)
         }
         Command::Tui { roots } => {
             let ctx = context(roots, Vec::new(), None, None, false)?;
             tui::run(&ctx)
+        }
+        Command::History { json, limit } => {
+            let ctx = context(Vec::new(), Vec::new(), None, None, false)?;
+            history::run(&ctx.state, json, Some(limit.unwrap_or(20)))
         }
         Command::Config { path, check, edit } => {
             let ctx = context(Vec::new(), Vec::new(), None, None, false)?;
