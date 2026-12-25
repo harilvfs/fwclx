@@ -1658,6 +1658,7 @@ impl App {
                     if selected { Style::default().bg(theme.primary) } else { Style::default() };
                 let text = if selected { theme.background } else { theme.foreground };
                 let mark = if active { "  (active)" } else { "" };
+                let mark_color = if selected { theme.background } else { theme.secondary };
                 ListItem::new(Line::from(vec![
                     Span::styled(
                         if selected { if self.ascii { "> " } else { "▸ " } } else { "  " },
@@ -1675,7 +1676,7 @@ impl App {
                             Modifier::empty()
                         }),
                     ),
-                    Span::styled(mark, Style::default().fg(theme.secondary)),
+                    Span::styled(mark, Style::default().fg(mark_color)),
                 ]))
                 .style(style)
             })
