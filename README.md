@@ -24,6 +24,17 @@ confirmation first.
 Website and complete documentation:
 [harilvfs.github.io/fwclx](https://harilvfs.github.io/fwclx/)
 
+The [website](https://harilvfs.github.io/fwclx/) covers the
+[install options](https://harilvfs.github.io/fwclx/#install),
+[command reference and TUI keys](https://harilvfs.github.io/fwclx/#usage),
+[configuration and custom paths](https://harilvfs.github.io/fwclx/#custom),
+[safety rules](https://harilvfs.github.io/fwclx/#safety),
+[targets](https://harilvfs.github.io/fwclx/#targets),
+[distributions](https://harilvfs.github.io/fwclx/#distros),
+[themes](https://harilvfs.github.io/fwclx/#themes),
+[updating and uninstall](https://harilvfs.github.io/fwclx/#upkeep), and
+[development](https://harilvfs.github.io/fwclx/#development).
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/harilvfs/fwclx/refs/heads/main/.github/preview.gif" alt="fwclx TUI preview">
 </p>
@@ -123,16 +134,6 @@ opens `config.toml` in `$EDITOR`.
 | `j`/`k`, `PgUp`/`PgDn`, Home/End | in help: scroll or jump; `q`, `Esc`, or `?` closes |
 | `click`/wheel, double-click | select or scroll; double-click runs outside multi-select |
 
-The [website](https://harilvfs.github.io/fwclx/) covers the
-[install options](https://harilvfs.github.io/fwclx/#install),
-[command reference and TUI keys](https://harilvfs.github.io/fwclx/#usage),
-[configuration and custom paths](https://harilvfs.github.io/fwclx/#custom),
-[safety rules](https://harilvfs.github.io/fwclx/#safety),
-[targets](https://harilvfs.github.io/fwclx/#targets),
-[distributions](https://harilvfs.github.io/fwclx/#distros),
-[themes](https://harilvfs.github.io/fwclx/#themes),
-[updating and uninstall](https://harilvfs.github.io/fwclx/#upkeep), and
-[development](https://harilvfs.github.io/fwclx/#development).
 
 ## Supported distributions
 
