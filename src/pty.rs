@@ -44,6 +44,7 @@ pub struct PtyPopup {
     auto_scroll:    bool,
     title:          String,
     theme:          Theme,
+    ascii:          bool,
 }
 
 impl PtyPopup {
@@ -52,6 +53,7 @@ impl PtyPopup {
         args: &[String],
         title: impl Into<String>,
         theme: Theme,
+        ascii: bool,
     ) -> Result<Self> {
         let pty_system = NativePtySystem::default();
 
@@ -117,6 +119,7 @@ impl PtyPopup {
             auto_scroll: true,
             title: title.into(),
             theme,
+            ascii,
         })
     }
 
@@ -257,20 +260,41 @@ impl PtyPopup {
         let theme = self.theme;
         let running = !self.is_finished();
 
+        let border = if self.ascii {
+            ratatui::symbols::border::Set {
+                top_left:          "+",
+                top_right:         "+",
+                bottom_left:       "+",
+                bottom_right:      "+",
+                vertical_left:     "|",
+                vertical_right:    "|",
+                horizontal_top:    "-",
+                horizontal_bottom: "-",
+            }
+        } else {
+            ratatui::symbols::border::ROUNDED
+        };
+        let sep = if self.ascii { " | " } else { " · " };
+        let scroll_hint = if self.ascii {
+            " PgUp/PgDn scroll | Ctrl+C interrupt "
+        } else {
+            " PgUp/PgDn scroll · Ctrl+C interrupt "
+        };
+        let close_hint = if self.ascii {
+            " PgUp/PgDn scroll | Enter close "
+        } else {
+            " PgUp/PgDn scroll · Enter close "
+        };
         let block = if running {
             Block::bordered()
-                .border_set(ratatui::symbols::border::ROUNDED)
+                .border_set(border)
                 .border_style(Style::default().fg(theme.primary))
                 .title(Line::styled(
-                    format!(" {} · running ", self.title),
+                    format!(" {}{sep}running ", self.title),
                     Style::default().fg(theme.primary).add_modifier(Modifier::BOLD),
                 ))
                 .title_bottom(
-                    Line::styled(
-                        " PgUp/PgDn scroll · Ctrl+C interrupt ",
-                        Style::default().fg(theme.secondary),
-                    )
-                    .right_aligned(),
+                    Line::styled(scroll_hint, Style::default().fg(theme.secondary)).right_aligned(),
                 )
         } else {
             let success = self.exit_status().success();
@@ -280,18 +304,14 @@ impl PtyPopup {
                 ("Failed: press Enter to close", theme.error)
             };
             Block::bordered()
-                .border_set(ratatui::symbols::border::ROUNDED)
+                .border_set(border)
                 .border_style(Style::default().fg(color))
                 .title(Line::styled(
-                    format!(" {} · {label} ", self.title),
+                    format!(" {}{sep}{label} ", self.title),
                     Style::default().fg(color).reversed(),
                 ))
                 .title_bottom(
-                    Line::styled(
-                        " PgUp/PgDn scroll · Enter close ",
-                        Style::default().fg(theme.secondary),
-                    )
-                    .right_aligned(),
+                    Line::styled(close_hint, Style::default().fg(theme.secondary)).right_aligned(),
                 )
         };
 

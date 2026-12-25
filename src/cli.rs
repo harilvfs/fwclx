@@ -119,7 +119,28 @@ pub enum Command {
     Tui {
         /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
-        roots: Vec<PathBuf>,
+        roots:      Vec<PathBuf>,
+        /// extra path or glob to exclude from scanning/cleaning
+        #[arg(long = "exclude", value_name = "PATH")]
+        excludes:   Vec<String>,
+        /// only consider files or directories older than a duration like 6h 14d 4w
+        #[arg(long = "older-than", value_name = "DURATION")]
+        older_than: Option<String>,
+        /// keep the n newest entries per file-based target
+        #[arg(long, value_name = "N")]
+        keep:       Option<usize>,
+        /// only show targets in this category initially
+        #[arg(long, value_name = "CATEGORY")]
+        category:   Option<Category>,
+        /// move eligible custom paths to the xdg trash instead of deleting them
+        #[arg(long)]
+        trash:      bool,
+        /// disable mouse support in the tui
+        #[arg(long)]
+        no_mouse:   bool,
+        /// use plain ascii glyphs for the tui
+        #[arg(long)]
+        ascii:      bool,
     },
     /// show environment diagnostics and target status
     #[command(alias = "info")]
@@ -583,9 +604,9 @@ pub fn run(cli: Cli) -> Result<()> {
             let options = CleanOptions { apply, yes, json, record_history: !no_history, output };
             clean::run(&ctx, &selected, &options)
         }
-        Command::Tui { roots } => {
-            let ctx = context(roots, Vec::new(), None, None, false)?;
-            tui::run(&ctx)
+        Command::Tui { roots, excludes, older_than, keep, category, trash, no_mouse, ascii } => {
+            let ctx = context(roots, excludes, older_than, keep, trash)?;
+            tui::run(&ctx, tui::Options { no_mouse, ascii, category })
         }
         Command::Doctor { json } => {
             let ctx = context(Vec::new(), Vec::new(), None, None, false)?;
