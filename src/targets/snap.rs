@@ -39,15 +39,16 @@ fn revision_path(name: &str, revision: &str) -> PathBuf {
     Path::new(SNAP_DIR).join(format!("{name}_{revision}.snap"))
 }
 
-fn cache_files() -> Vec<PathBuf> {
+fn cache_files(ctx: &Ctx) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(SNAP_CACHE) else {
         return Vec::new();
     };
-    entries
+    let files: Vec<PathBuf> = entries
         .flatten()
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
         .map(|entry| entry.path())
-        .collect()
+        .collect();
+    ctx.filter_paths(files)
 }
 
 fn total(paths: &[PathBuf]) -> u64 {
@@ -67,6 +68,14 @@ impl Target for Snap {
         "Disabled Snap revisions and cached Snap package files"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::System
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["snap"]
+    }
+
     fn safe_default(&self) -> bool {
         has("snap") || Path::new(SNAP_CACHE).is_dir()
     }
@@ -75,7 +84,7 @@ impl Target for Snap {
         ctx.distro.family != crate::distro::Family::Termux
     }
 
-    fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
+    fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let mut bytes = 0;
         let mut details = Vec::new();
 
@@ -86,7 +95,7 @@ impl Target for Snap {
             details.push(format!("disabled snap: {name} (rev {revision}): {}", human(size)));
         }
 
-        let cache = cache_files();
+        let cache = cache_files(ctx);
         let cache_bytes = total(&cache);
         if !cache.is_empty() {
             bytes += cache_bytes;
@@ -107,7 +116,7 @@ impl Target for Snap {
     fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
         let before = self.scan(ctx)?.bytes;
         let disabled = disabled_revisions();
-        let cache = cache_files();
+        let cache = cache_files(ctx);
 
         if disabled.is_empty() && cache.is_empty() {
             return Ok(Clean { freed: 0, actions: vec!["nothing to remove".into()] });

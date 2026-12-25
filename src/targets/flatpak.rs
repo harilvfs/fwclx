@@ -36,6 +36,14 @@ impl Target for Flatpak {
         "Unused Flatpak runtimes (system and user)"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::System
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["flatpak"]
+    }
+
     fn privileged(&self, _ctx: &Ctx) -> bool {
         true
     }

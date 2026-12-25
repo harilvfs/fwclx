@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use anyhow::Result;
+use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
+use serde_json::json;
 
 use crate::distro::Distro;
-use crate::target::{self, Target};
-use crate::{clean, setup, size, targets, theme, tui, update};
+use crate::target::{self, Category, Target};
+use crate::{clean, config, setup, size, targets, theme, tui, update};
 
 #[derive(Parser)]
 #[command(
@@ -30,37 +31,86 @@ pub struct Cli {
 #[derive(Subcommand)]
 pub enum Command {
     /// list available cleanup targets
-    Targets,
+    Targets {
+        /// output json
+        #[arg(long)]
+        json:     bool,
+        /// only show targets in this category
+        #[arg(long, value_name = "CATEGORY")]
+        category: Option<Category>,
+    },
     /// scan and show reclaimable space
     Scan {
         /// only scan these target ids (default: all safe targets)
-        targets: Vec<String>,
-        /// output JSON
+        targets:    Vec<String>,
+        /// output json
         #[arg(long)]
-        json:    bool,
+        json:       bool,
         /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
-        roots:   Vec<PathBuf>,
+        roots:      Vec<PathBuf>,
+        /// extra path or glob to exclude from scanning/cleaning
+        #[arg(long = "exclude", value_name = "PATH")]
+        excludes:   Vec<String>,
+        /// only consider files or directories older than a duration like 6h 14d 4w
+        #[arg(long = "older-than", value_name = "DURATION")]
+        older_than: Option<String>,
+        /// keep the n newest entries per file-based target
+        #[arg(long, value_name = "N")]
+        keep:       Option<usize>,
+        /// only scan targets in this category
+        #[arg(long, value_name = "CATEGORY")]
+        category:   Option<Category>,
+        /// mark eligible custom paths as moving to the xdg trash when cleaned
+        #[arg(long)]
+        trash:      bool,
     },
     /// clean selected targets (dry-run unless --apply)
     Clean {
         /// target ids (default: all safe targets)
-        targets: Vec<String>,
+        targets:    Vec<String>,
         /// actually delete data
         #[arg(long)]
-        apply:   bool,
+        apply:      bool,
         /// skip the confirmation prompt
         #[arg(long, short = 'y')]
-        yes:     bool,
+        yes:        bool,
         /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
-        roots:   Vec<PathBuf>,
+        roots:      Vec<PathBuf>,
+        /// extra path or glob to exclude from scanning/cleaning
+        #[arg(long = "exclude", value_name = "PATH")]
+        excludes:   Vec<String>,
+        /// only consider files or directories older than a duration like 6h 14d 4w
+        #[arg(long = "older-than", value_name = "DURATION")]
+        older_than: Option<String>,
+        /// keep the n newest entries per file-based target
+        #[arg(long, value_name = "N")]
+        keep:       Option<usize>,
+        /// only clean targets in this category
+        #[arg(long, value_name = "CATEGORY")]
+        category:   Option<Category>,
+        /// move eligible custom paths to the xdg trash instead of deleting them
+        #[arg(long)]
+        trash:      bool,
     },
-    /// browse targets in a TUI
+    /// browse targets in a tui
     Tui {
         /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
         roots: Vec<PathBuf>,
+    },
+    /// inspect or validate fwclx configuration files
+    Config {
+        /// print active config and custom-paths file locations
+        #[arg(long)]
+        path:  bool,
+        /// validate config files and report custom path checks
+        #[arg(long)]
+        check: bool,
+        /// open config.toml in the editor named by editor or visual
+        #[arg(long)]
+        edit:  bool,
     },
     /// install shell completions, man page, and desktop entry
     Setup {
@@ -130,46 +180,182 @@ fn home_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/"))
 }
 
-fn context(roots: Vec<PathBuf>) -> target::Ctx {
+fn context(
+    roots: Vec<PathBuf>,
+    cli_excludes: Vec<String>,
+    older_than: Option<String>,
+    keep: Option<usize>,
+    trash: bool,
+) -> Result<target::Ctx> {
     let home = home_dir();
 
     let cache = xdg_home("XDG_CACHE_HOME", &home, ".cache");
-    let config = xdg_home("XDG_CONFIG_HOME", &home, ".config");
+    let config_base = xdg_home("XDG_CONFIG_HOME", &home, ".config");
     let state = xdg_home("XDG_STATE_HOME", &home, ".local/state");
     let data = xdg_home("XDG_DATA_HOME", &home, ".local/share");
     let cargo = env_home("CARGO_HOME", &home, ".cargo");
     let rustup = env_home("RUSTUP_HOME", &home, ".rustup");
 
-    let mut all_roots = if roots.is_empty() { default_roots(&home) } else { roots };
+    let loaded = config::load(&config_base)?;
+    let config_roots: Vec<PathBuf> =
+        loaded.roots.iter().filter_map(|raw| config::expand_path(raw, &home)).collect();
+
+    let mut all_roots = if roots.is_empty() {
+        if config_roots.is_empty() { default_roots(&home) } else { config_roots }
+    } else {
+        roots
+    };
     let mut seen = HashSet::new();
     all_roots.retain(|path| seen.insert(path.clone()));
 
-    target::Ctx {
+    let excludes = config::merge_values(loaded.exclude, cli_excludes);
+    let older_than = older_than.as_deref().map(config::parse_older_than).transpose()?;
+
+    Ok(target::Ctx {
         distro: Distro::detect(),
         home,
         cache,
         state,
-        config,
+        config: config_base,
         data,
         cargo,
         rustup,
         roots: all_roots,
-    }
+        excludes,
+        disabled_targets: loaded.disabled_targets,
+        older_than,
+        keep,
+        trash: trash || loaded.trash,
+    })
 }
 
-fn select(ids: &[String]) -> Result<Vec<Box<dyn Target>>> {
+fn select(
+    ids: &[String],
+    category: Option<Category>,
+    ctx: &target::Ctx,
+) -> Result<Vec<Box<dyn Target>>> {
+    let matches_category =
+        |target: &dyn Target| category.is_none_or(|category| target.category() == category);
+
     if ids.is_empty() {
-        return Ok(targets::all().into_iter().filter(|target| target.safe_default()).collect());
+        return Ok(targets::all()
+            .into_iter()
+            .filter(|target| target.safe_default())
+            .filter(|target| !ctx.disabled_targets.contains(&target.id().to_string()))
+            .filter(|target| matches_category(target.as_ref()))
+            .collect());
     }
 
     let mut selected = Vec::new();
+    let mut seen = HashSet::new();
     for id in ids {
         match targets::get(id) {
-            Some(target) => selected.push(target),
-            None => anyhow::bail!("unknown target: {id}"),
+            Some(target) if seen.insert(id.clone()) => {
+                if matches_category(target.as_ref()) {
+                    selected.push(target);
+                }
+            }
+            Some(_) => {}
+            None => bail!("unknown target: {id}"),
         }
     }
     Ok(selected)
+}
+
+fn run_config(ctx: &target::Ctx, path: bool, check: bool, edit: bool) -> Result<()> {
+    let config_base = &ctx.config;
+    let config_path = config::config_file(config_base);
+    let paths_path = config::paths_file(config_base);
+
+    if edit {
+        config::ensure_config(config_base)?;
+        let editor = std::env::var("EDITOR")
+            .or_else(|_| std::env::var("VISUAL"))
+            .unwrap_or_else(|_| "vi".to_string());
+        let status = std::process::Command::new(&editor)
+            .arg(&config_path)
+            .status()
+            .with_context(|| format!("failed to launch editor '{editor}'"))?;
+        if !status.success() {
+            bail!("editor exited with {status}");
+        }
+        return Ok(());
+    }
+
+    if path {
+        println!("config: {}\npaths:  {}", config_path.display(), paths_path.display());
+        return Ok(());
+    }
+
+    if check {
+        let loaded = config::load(config_base)?;
+        println!(
+            "config: {} ({})",
+            config_path.display(),
+            if config_path.is_file() { "valid" } else { "missing, using defaults" }
+        );
+        println!(
+            "paths:  {} ({})",
+            paths_path.display(),
+            if paths_path.is_file() { "present" } else { "missing" }
+        );
+        println!("exclude entries: {}", loaded.exclude.len());
+        for entry in &loaded.exclude {
+            println!("  exclude: {entry}");
+        }
+        println!("configured roots: {}", loaded.roots.len());
+        for root in &loaded.roots {
+            println!("  root: {root}");
+        }
+        println!("disabled targets: {}", loaded.disabled_targets.len());
+        for id in &loaded.disabled_targets {
+            match targets::get(id) {
+                Some(_) => println!("  disabled: {id}"),
+                None => println!("  disabled: {id} (unknown target id)"),
+            }
+        }
+        println!("trash mode: {}", if loaded.trash { "enabled" } else { "disabled" });
+
+        let (valid, ignored) = targets::custom::inspect(ctx)?;
+        println!("custom paths: {} valid, {} ignored", valid.len(), ignored.len());
+        for valid in valid {
+            println!("  valid: {valid}");
+        }
+        for ignored in ignored {
+            println!("  ignored: {ignored}");
+        }
+        return Ok(());
+    }
+
+    let loaded = config::load(config_base)?;
+    println!(
+        "config: {} ({})",
+        config_path.display(),
+        if config_path.is_file() { "present" } else { "missing" }
+    );
+    println!(
+        "paths:  {} ({})",
+        paths_path.display(),
+        if paths_path.is_file() { "present" } else { "missing" }
+    );
+    println!(
+        "exclude: {}",
+        if loaded.exclude.is_empty() { "none".to_string() } else { loaded.exclude.join(", ") }
+    );
+    println!(
+        "roots: {}",
+        if loaded.roots.is_empty() { "(defaults)".to_string() } else { loaded.roots.join(", ") }
+    );
+    println!(
+        "disabled_targets: {}",
+        if loaded.disabled_targets.is_empty() {
+            "none".to_string()
+        } else {
+            loaded.disabled_targets.join(", ")
+        }
+    );
+    println!("trash: {}", if loaded.trash { "enabled" } else { "disabled" });
+    Ok(())
 }
 
 pub fn run(cli: Cli) -> Result<()> {
@@ -177,6 +363,9 @@ pub fn run(cli: Cli) -> Result<()> {
         let config = xdg_home("XDG_CONFIG_HOME", &home_dir(), ".config");
         if let Err(error) = targets::custom::ensure_config(&config) {
             eprintln!("warning: could not create default custom paths config: {error}");
+        }
+        if let Err(error) = config::ensure_config(&config) {
+            eprintln!("warning: could not create default config: {error}");
         }
     }
 
@@ -198,17 +387,52 @@ pub fn run(cli: Cli) -> Result<()> {
     };
 
     match command {
-        Command::Targets => {
-            let ctx = context(Vec::new());
-            for target in targets::all() {
-                let default = if target.safe_default() { "default" } else { "opt-in" };
+        Command::Targets { json, category } => {
+            let ctx = context(Vec::new(), Vec::new(), None, None, false)?;
+            let all = targets::all();
+            if json {
+                let rows: Vec<_> = all
+                    .iter()
+                    .filter(|target| category.is_none_or(|category| target.category() == category))
+                    .map(|target| {
+                        let id = target.id();
+                        json!({
+                            "id": id,
+                            "name": target.name(),
+                            "description": target.description(),
+                            "category": target.category().as_str(),
+                            "tags": target.tags(),
+                            "default": target.safe_default() && !ctx.disabled_targets.contains(&id.to_string()),
+                            "safe_default": target.safe_default(),
+                            "disabled": ctx.disabled_targets.contains(&id.to_string()),
+                            "privileged": target.privileged(&ctx),
+                            "warning": target.warning(),
+                        })
+                    })
+                    .collect();
+                println!("{}", serde_json::to_string_pretty(&rows)?);
+                return Ok(());
+            }
+            for target in all
+                .iter()
+                .filter(|target| category.is_none_or(|category| target.category() == category))
+            {
+                let disabled = ctx.disabled_targets.contains(&target.id().to_string());
+                let default = if disabled {
+                    "disabled"
+                } else if target.safe_default() {
+                    "default"
+                } else {
+                    "opt-in"
+                };
                 let privilege = if target.privileged(&ctx) { "root" } else { "user" };
                 println!(
-                    "{:<16} {:<38} {:<8} {:<5} {}",
+                    "{:<16} {:<10} {:<8} {:<5} {:<38} {}",
                     target.id(),
-                    target.name(),
+                    target.category().as_str(),
                     default,
                     privilege,
+                    target.name(),
                     target.description()
                 );
                 if let Some(warning) = target.warning() {
@@ -217,23 +441,40 @@ pub fn run(cli: Cli) -> Result<()> {
             }
             Ok(())
         }
-        Command::Scan { targets: ids, json, roots } => {
-            let ctx = context(roots);
-            let selected = select(&ids)?;
+        Command::Scan {
+            targets: ids,
+            json,
+            roots,
+            excludes,
+            older_than,
+            keep,
+            category,
+            trash,
+        } => {
+            let ctx = context(roots, excludes, older_than, keep, trash)?;
+            let selected = select(&ids, category, &ctx)?;
             let mut rows = Vec::new();
 
             for target in &selected {
                 let scan = target.scan(&ctx)?;
-                rows.push((target.id().to_string(), target.name().to_string(), scan));
+                rows.push((
+                    target.id().to_string(),
+                    target.name().to_string(),
+                    target.category(),
+                    target.tags(),
+                    scan,
+                ));
             }
 
             if json {
                 let out: Vec<_> = rows
                     .iter()
-                    .map(|(id, name, scan)| {
-                        serde_json::json!({
+                    .map(|(id, name, category, tags, scan)| {
+                        json!({
                             "id": id,
                             "name": name,
+                            "category": category.as_str(),
+                            "tags": tags,
                             "bytes": scan.bytes,
                             "details": scan.details,
                         })
@@ -243,7 +484,7 @@ pub fn run(cli: Cli) -> Result<()> {
             } else {
                 println!("Distro: {} ({})\n", ctx.distro.pretty, ctx.distro.id);
                 let mut total = 0u64;
-                for (id, name, scan) in &rows {
+                for (id, name, _category, _tags, scan) in &rows {
                     println!("{:<12} {:>10}  {}", id, size::human(scan.bytes), name);
                     for detail in &scan.details {
                         println!("             {detail}");
@@ -254,14 +495,28 @@ pub fn run(cli: Cli) -> Result<()> {
             }
             Ok(())
         }
-        Command::Clean { targets: ids, apply, yes, roots } => {
-            let ctx = context(roots);
-            let selected = select(&ids)?;
+        Command::Clean {
+            targets: ids,
+            apply,
+            yes,
+            roots,
+            excludes,
+            older_than,
+            keep,
+            category,
+            trash,
+        } => {
+            let ctx = context(roots, excludes, older_than, keep, trash)?;
+            let selected = select(&ids, category, &ctx)?;
             clean::run(&ctx, &selected, apply, yes)
         }
         Command::Tui { roots } => {
-            let ctx = context(roots);
+            let ctx = context(roots, Vec::new(), None, None, false)?;
             tui::run(&ctx)
+        }
+        Command::Config { path, check, edit } => {
+            let ctx = context(Vec::new(), Vec::new(), None, None, false)?;
+            run_config(&ctx, path, check, edit)
         }
         Command::Setup { dry_run } => setup::run_setup(dry_run),
         Command::Completions { shell } => setup::run_completions(shell),

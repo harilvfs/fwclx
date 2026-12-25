@@ -43,7 +43,7 @@ fn files_in(ctx: &Ctx, crash: bool) -> Vec<PathBuf> {
             files.push(path.to_path_buf());
         }
     }
-    files
+    ctx.filter_paths(files)
 }
 
 fn total(paths: &[PathBuf]) -> u64 {
@@ -61,6 +61,14 @@ impl Target for UserLogs {
 
     fn description(&self) -> &'static str {
         "Rotated logs and crash files under XDG_STATE_HOME"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Logs
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["logs", "crash"]
     }
 
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {

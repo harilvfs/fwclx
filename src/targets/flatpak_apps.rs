@@ -30,7 +30,7 @@ fn cache_dirs(ctx: &Ctx) -> Vec<PathBuf> {
         }
     }
     dirs.sort();
-    dirs
+    ctx.filter_paths(dirs)
 }
 
 fn label(ctx: &Ctx, path: &Path) -> String {
@@ -50,6 +50,14 @@ impl Target for FlatpakApps {
 
     fn description(&self) -> &'static str {
         "Cache directories for Flatpak apps; app data and config stay untouched"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Caches
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["flatpak"]
     }
 
     fn safe_default(&self) -> bool {

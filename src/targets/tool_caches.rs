@@ -200,7 +200,7 @@ fn paths(ctx: &Ctx) -> Vec<PathBuf> {
         }
         paths.push(path);
     }
-    paths
+    ctx.filter_paths(paths)
 }
 
 pub struct ToolCaches;
@@ -216,6 +216,14 @@ impl Target for ToolCaches {
 
     fn description(&self) -> &'static str {
         "Go, Conda, Gradle, Maven, NuGet, Composer, Bazel, pnpm, Ruby, Haskell, OCaml, Dart, ML model, ccache, and sccache caches outside XDG_CACHE_HOME"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Caches
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["development"]
     }
 
     fn safe_default(&self) -> bool {

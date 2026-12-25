@@ -38,7 +38,7 @@ fn candidates(ctx: &Ctx) -> Vec<PathBuf> {
 
     paths.sort();
     paths.dedup();
-    paths
+    ctx.filter_paths(paths)
 }
 
 fn total(paths: &[PathBuf]) -> u64 {
@@ -58,6 +58,14 @@ impl Target for HomeLogs {
 
     fn description(&self) -> &'static str {
         "Old ~/.xsession-errors, rotated Xorg logs, and crash files under ~/.local/share"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Logs
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["logs", "crash"]
     }
 
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {

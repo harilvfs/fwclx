@@ -17,6 +17,14 @@ impl Target for Ostree {
         "Repository metadata cleanup only; deployments, kernels, and boot entries are never touched"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::System
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["fedora", "ostree"]
+    }
+
     fn safe_default(&self) -> bool {
         has("rpm-ostree")
     }

@@ -24,8 +24,10 @@ fn is_real_dir(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink())
 }
 
-fn paths() -> Vec<PathBuf> {
-    PATHS.iter().map(PathBuf::from).filter(|path| is_real_dir(path)).collect()
+fn paths(ctx: &Ctx) -> Vec<PathBuf> {
+    let paths: Vec<PathBuf> =
+        PATHS.iter().map(PathBuf::from).filter(|path| is_real_dir(path)).collect();
+    ctx.filter_paths(paths)
 }
 
 pub struct SystemCaches;
@@ -43,6 +45,14 @@ impl Target for SystemCaches {
         "Regenerable system caches under /var/cache (appstream, PackageKit, fwupd, fontconfig, man, ...)"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::System
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["root"]
+    }
+
     fn safe_default(&self) -> bool {
         false
     }
@@ -57,10 +67,10 @@ impl Target for SystemCaches {
         ctx.distro.family != Family::Termux
     }
 
-    fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
+    fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let mut bytes = 0;
         let mut details = Vec::new();
-        for path in paths() {
+        for path in paths(ctx) {
             let size = dir_size(&path);
             if size > 0 {
                 bytes += size;
@@ -71,7 +81,7 @@ impl Target for SystemCaches {
     }
 
     fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
-        let existing: Vec<PathBuf> = paths();
+        let existing: Vec<PathBuf> = paths(ctx);
         if existing.is_empty() {
             return Ok(Clean { freed: 0, actions: vec!["nothing to remove".into()] });
         }

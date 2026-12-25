@@ -5,8 +5,8 @@ use anyhow::Result;
 use crate::size::{dir_size, human};
 use crate::target::{Clean, Ctx, Scan, Target};
 
-fn paths(ctx: &Ctx) -> [PathBuf; 2] {
-    [ctx.cargo.join("registry/cache"), ctx.cargo.join("registry/src")]
+fn paths(ctx: &Ctx) -> Vec<PathBuf> {
+    ctx.filter_paths(vec![ctx.cargo.join("registry/cache"), ctx.cargo.join("registry/src")])
 }
 
 pub struct CargoCache;
@@ -22,6 +22,14 @@ impl Target for CargoCache {
 
     fn description(&self) -> &'static str {
         "Downloaded crate sources/cache (re-fetched on the next build)"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Caches
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["rust"]
     }
 
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {

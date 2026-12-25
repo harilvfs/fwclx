@@ -31,6 +31,14 @@ impl Target for Containers {
         "Container storage is never pruned: it may hold distrobox boxes, images, and volumes"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Containers
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["docker", "podman", "distrobox"]
+    }
+
     fn safe_default(&self) -> bool {
         false
     }

@@ -1,5 +1,6 @@
 mod clean;
 pub mod cli;
+mod config;
 mod distro;
 mod pty;
 pub mod setup;
@@ -9,3 +10,4 @@ mod targets;
 mod theme;
 mod tui;
 mod update;
+mod util;

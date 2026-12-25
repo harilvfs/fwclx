@@ -199,6 +199,14 @@ impl Target for PkgCache {
         "Old downloaded packages or unreachable store paths kept by the distro"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Packages
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["package-manager"]
+    }
+
     fn privileged(&self, ctx: &Ctx) -> bool {
         ctx.distro.family != Family::Termux
     }

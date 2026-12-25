@@ -109,7 +109,7 @@ fn candidate_dirs(ctx: &Ctx) -> Vec<PathBuf> {
         }
         paths.push(path);
     }
-    paths
+    ctx.filter_paths(paths)
 }
 
 pub struct AppCaches;
@@ -125,6 +125,14 @@ impl Target for AppCaches {
 
     fn description(&self) -> &'static str {
         "Electron and desktop app cache directories under ~/.config and ~/.local/share"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Caches
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["desktop", "apps"]
     }
 
     fn safe_default(&self) -> bool {

@@ -72,7 +72,7 @@ fn artifact_dirs(ctx: &Ctx) -> Vec<PathBuf> {
         }
     }
 
-    found.into_iter().collect()
+    ctx.filter_paths(found.into_iter().collect())
 }
 
 impl Target for Builds {
@@ -86,6 +86,14 @@ impl Target for Builds {
 
     fn description(&self) -> &'static str {
         "Rust target/ and JS node_modules/ directories (regenerable)"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Build
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["rust", "javascript"]
     }
 
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {

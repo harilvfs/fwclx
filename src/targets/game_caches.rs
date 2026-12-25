@@ -22,7 +22,7 @@ fn paths(ctx: &Ctx) -> Vec<PathBuf> {
     paths.push(ctx.cache.join("steam"));
     paths.sort();
     paths.dedup();
-    paths
+    ctx.filter_paths(paths)
 }
 
 pub struct GameCaches;
@@ -38,6 +38,14 @@ impl Target for GameCaches {
 
     fn description(&self) -> &'static str {
         "Steam shader caches and partial download/temp directories (including Flatpak Steam)"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Caches
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["steam", "games"]
     }
 
     fn safe_default(&self) -> bool {

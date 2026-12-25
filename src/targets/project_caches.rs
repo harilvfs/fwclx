@@ -94,7 +94,7 @@ fn candidates(ctx: &Ctx) -> Vec<PathBuf> {
         }
         paths.push(path);
     }
-    paths
+    ctx.filter_paths(paths)
 }
 
 fn path_size(path: &Path) -> u64 {
@@ -116,6 +116,14 @@ impl Target for ProjectCaches {
 
     fn description(&self) -> &'static str {
         "Python, JavaScript, and coverage caches inside project roots"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Build
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["python", "javascript"]
     }
 
     fn safe_default(&self) -> bool {

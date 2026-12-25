@@ -77,6 +77,14 @@ impl Target for Toolchains {
         "Installed rustup toolchains that are neither default nor pinned by a project"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Build
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["rust"]
+    }
+
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let channels = pinned(ctx);
         let mut reclaimable = 0;

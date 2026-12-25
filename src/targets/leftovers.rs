@@ -83,6 +83,14 @@ impl Target for Leftovers {
         "Downloaded package, disk image, and installer files in Downloads; never auto-deleted"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::System
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["downloads", "report"]
+    }
+
     fn safe_default(&self) -> bool {
         false
     }
@@ -99,7 +107,7 @@ impl Target for Leftovers {
             return Ok(Scan::default());
         }
 
-        let mut entries: Vec<(u64, PathBuf)> = WalkDir::new(&directory)
+        let entries: Vec<(u64, PathBuf)> = WalkDir::new(&directory)
             .max_depth(1)
             .follow_links(false)
             .into_iter()
@@ -111,6 +119,9 @@ impl Target for Leftovers {
                 Some((size, entry.path().to_path_buf()))
             })
             .collect();
+        let filtered = ctx.filter_paths(entries.iter().map(|(_, path)| path.clone()).collect());
+        let mut entries: Vec<(u64, PathBuf)> =
+            entries.into_iter().filter(|(_, path)| filtered.contains(path)).collect();
 
         if entries.is_empty() {
             return Ok(Scan::default());

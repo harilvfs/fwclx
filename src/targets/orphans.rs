@@ -95,6 +95,14 @@ impl Target for Orphans {
         "Review orphaned packages and unneeded deps (apt, pacman, dnf, zypper, emerge); never removes packages"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Packages
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["report"]
+    }
+
     fn safe_default(&self) -> bool {
         false
     }

@@ -11,7 +11,7 @@ fn paths(ctx: &Ctx) -> Vec<PathBuf> {
         paths.push(ctx.data.join(name));
     }
     paths.retain(|path| path.is_dir());
-    paths
+    ctx.filter_paths(paths)
 }
 
 fn path_size(path: &std::path::Path) -> u64 {
@@ -31,6 +31,14 @@ impl Target for DesktopIndex {
 
     fn description(&self) -> &'static str {
         "KDE Baloo and GNOME Tracker index databases; they rebuild automatically"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Caches
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["kde", "gnome"]
     }
 
     fn safe_default(&self) -> bool {

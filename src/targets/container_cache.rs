@@ -42,6 +42,14 @@ impl Target for ContainerCache {
         "Prunes dangling Docker/Podman images and build cache only; containers, networks, and volumes stay untouched"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Containers
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["docker", "podman"]
+    }
+
     fn safe_default(&self) -> bool {
         false
     }

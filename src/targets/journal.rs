@@ -23,6 +23,14 @@ impl Target for Journal {
         "systemd journal logs (keeps the most recent 200 MiB)"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Logs
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["systemd"]
+    }
+
     fn privileged(&self, ctx: &Ctx) -> bool {
         ctx.distro.family != Family::Termux
     }
@@ -50,6 +58,10 @@ impl Target for Journal {
 
     fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
         let before = self.scan(ctx)?.bytes;
+        let vacuum_arg = match ctx.older_than {
+            Some(duration) => format!("--vacuum-time={}s", duration.as_secs()),
+            None => "--vacuum-size=200M".to_string(),
+        };
         if !has("journalctl") {
             return Ok(Clean {
                 freed:   0,
@@ -61,7 +73,7 @@ impl Target for Journal {
                 freed:   before,
                 actions: vec![
                     "would run: journalctl --rotate".into(),
-                    "would run: journalctl --vacuum-size=200M".into(),
+                    format!("would run: journalctl {vacuum_arg}"),
                 ],
             });
         }
@@ -72,7 +84,7 @@ impl Target for Journal {
                 actions: vec!["skipped: no sudo or doas available".into()],
             });
         };
-        let Some(mut vacuum) = privilege_command("journalctl") else {
+        let Some(mut vacuum_cmd) = privilege_command("journalctl") else {
             return Ok(Clean {
                 freed:   0,
                 actions: vec!["skipped: no sudo or doas available".into()],
@@ -80,13 +92,13 @@ impl Target for Journal {
         };
 
         let rotate_status = rotate.arg("--rotate").status()?;
-        let vacuum_status = vacuum.arg("--vacuum-size=200M").status()?;
+        let vacuum_status = vacuum_cmd.arg(&vacuum_arg).status()?;
         let after = self.scan(ctx)?.bytes;
         Ok(Clean {
             freed:   before.saturating_sub(after),
             actions: vec![
                 format!("ran: journalctl --rotate ({rotate_status})"),
-                format!("ran: journalctl --vacuum-size=200M ({vacuum_status})"),
+                format!("ran: journalctl {vacuum_arg} ({vacuum_status})"),
             ],
         })
     }

@@ -11,8 +11,12 @@ pub struct Custom;
 
 const SAMPLE_CONFIG: &str = "# dummy paths.toml created on first run\n\
 # uncomment and edit paths you no longer need\n\
-# paths must be absolute or use ~, $HOME, or ${HOME}\n\
-# paths = [\"~/Downloads/example-old-archives\", \"/var/tmp/example-old-build\"]\n";
+# paths must be absolute or start with ~ $HOME or ${HOME}\n\
+# paths = [\"~/Downloads/example-old-archives\", \"/var/tmp/example-old-build\"]\n\
+#\n\
+# move custom paths to the xdg trash instead of deleting them\n\
+# trash = false\n\
+# trash_paths = [\"~/Downloads/example-old-archives\"]\n";
 
 pub(crate) fn ensure_config(config_base: &Path) -> Result<()> {
     let path = config_base.join("fwclx/paths.toml");
@@ -81,24 +85,124 @@ fn config_path(ctx: &Ctx) -> PathBuf {
     ctx.config.join("fwclx/paths.toml")
 }
 
-fn parse_config(content: &str) -> Result<Vec<String>> {
-    let table: toml::Table = content.parse().context("invalid paths.toml")?;
-    let Some(value) = table.get("paths") else {
+#[derive(Debug, Default)]
+struct PathsConfig {
+    paths:       Vec<String>,
+    trash:       bool,
+    trash_paths: Vec<String>,
+}
+
+fn parse_string_array(table: &toml::Table, key: &str) -> Result<Vec<String>> {
+    let Some(value) = table.get(key) else {
         return Ok(Vec::new());
     };
     let Some(items) = value.as_array() else {
-        bail!("paths must be an array of strings");
+        bail!("{key} must be an array of strings");
     };
     let mut paths = Vec::new();
     for item in items {
         let Some(path) = item.as_str() else {
-            bail!("paths must contain only strings");
+            bail!("{key} must contain only strings");
         };
         if !path.trim().is_empty() {
             paths.push(path.trim().to_string());
         }
     }
     Ok(paths)
+}
+
+fn parse_config(content: &str) -> Result<PathsConfig> {
+    let table: toml::Table = content.parse().context("invalid paths.toml")?;
+    let trash = match table.get("trash") {
+        None => false,
+        Some(value) => {
+            value.as_bool().ok_or_else(|| anyhow::anyhow!("trash must be true or false"))?
+        }
+    };
+    Ok(PathsConfig {
+        paths: parse_string_array(&table, "paths")?,
+        trash,
+        trash_paths: parse_string_array(&table, "trash_paths")?,
+    })
+}
+
+#[derive(Clone, Debug)]
+struct Entry {
+    path:  PathBuf,
+    trash: bool,
+}
+
+fn move_to_trash(ctx: &Ctx, path: &Path) -> Result<PathBuf> {
+    let root = ctx.data.join("Trash");
+    let files = root.join("files");
+    let info = root.join("info");
+    fs::create_dir_all(&files).with_context(|| format!("failed to create {}", files.display()))?;
+    fs::create_dir_all(&info).with_context(|| format!("failed to create {}", info.display()))?;
+
+    let original_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "item".to_string());
+    let mut candidate = original_name.clone();
+    let mut counter = 1usize;
+    while files.join(&candidate).exists() || info.join(format!("{candidate}.trashinfo")).exists() {
+        candidate = format!("{original_name}.{counter}");
+        counter += 1;
+    }
+
+    let dest = files.join(&candidate);
+    let info_path = info.join(format!("{candidate}.trashinfo"));
+    let info_contents = format!(
+        "[Trash Info]\nPath={}\nDeletionDate={}\n",
+        crate::util::percent_encode_path(&path.display().to_string()),
+        crate::util::format_utc(crate::util::now_secs())
+    );
+    fs::write(&info_path, info_contents)
+        .with_context(|| format!("failed to write {}", info_path.display()))?;
+
+    let result = match fs::rename(path, &dest) {
+        Ok(()) => Ok(()),
+        Err(_) => copy_path(path, &dest).and_then(|_| {
+            if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }
+                .with_context(|| format!("failed to remove {}", path.display()))
+        }),
+    };
+    if let Err(error) = result {
+        let _ = fs::remove_file(&info_path);
+        return Err(error);
+    }
+    Ok(dest)
+}
+
+fn copy_path(src: &Path, dest: &Path) -> Result<()> {
+    let meta = fs::symlink_metadata(src)
+        .with_context(|| format!("failed to inspect {}", src.display()))?;
+    if meta.file_type().is_symlink() {
+        #[cfg(unix)]
+        {
+            let target = fs::read_link(src)?;
+            std::os::unix::fs::symlink(target, dest)?;
+            return Ok(());
+        }
+        #[cfg(not(unix))]
+        {
+            bail!("symlinks are not supported on this platform");
+        }
+    }
+    if meta.is_dir() {
+        fs::create_dir_all(dest)?;
+        for entry in fs::read_dir(src)? {
+            let entry = entry?;
+            copy_path(&entry.path(), &dest.join(entry.file_name()))?;
+        }
+        return Ok(());
+    }
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::copy(src, dest)
+        .with_context(|| format!("failed to copy {} to {}", src.display(), dest.display()))?;
+    Ok(())
 }
 
 fn expand_home(raw: &str, home: &Path) -> Option<PathBuf> {
@@ -166,7 +270,7 @@ fn is_mount_point(path: &Path) -> bool {
     meta.dev() != parent_meta.dev()
 }
 
-fn resolve(ctx: &Ctx) -> Result<(Vec<PathBuf>, Vec<String>)> {
+fn resolve(ctx: &Ctx) -> Result<(Vec<Entry>, Vec<String>)> {
     let config = config_path(ctx);
     if !config.is_file() {
         return Ok((Vec::new(), Vec::new()));
@@ -175,9 +279,9 @@ fn resolve(ctx: &Ctx) -> Result<(Vec<PathBuf>, Vec<String>)> {
         .with_context(|| format!("failed to read {}", config.display()))?;
     let raw = parse_config(&content)?;
 
-    let mut valid = Vec::new();
+    let mut valid: Vec<Entry> = Vec::new();
     let mut ignored = Vec::new();
-    for entry in raw {
+    for entry in raw.paths {
         let Some(expanded) = expand_home(&entry, &ctx.home) else {
             ignored.push(format!("skipped relative path: {entry}"));
             continue;
@@ -198,24 +302,44 @@ fn resolve(ctx: &Ctx) -> Result<(Vec<PathBuf>, Vec<String>)> {
             ignored.push(format!("skipped protected path: {}", path.display()));
             continue;
         }
+        if ctx.is_excluded(&expanded) || ctx.is_excluded(&path) {
+            ignored.push(format!("skipped excluded path: {}", path.display()));
+            continue;
+        }
         if path.is_dir() && is_mount_point(&path) {
             ignored.push(format!("skipped mount point: {}", path.display()));
             continue;
         }
-        if !valid.contains(&path) {
-            valid.push(path);
+        let wants_trash = raw.trash
+            || raw.trash_paths.iter().any(|item| {
+                item == &entry
+                    || expand_home(item, &ctx.home).is_some_and(|candidate| {
+                        candidate == expanded
+                            || fs::canonicalize(&candidate).is_ok_and(|canonical| canonical == path)
+                    })
+            });
+        if let Some(existing) = valid.iter_mut().find(|existing| existing.path == path) {
+            existing.trash |= wants_trash;
+        } else {
+            valid.push(Entry { path, trash: wants_trash });
         }
     }
 
-    valid.sort();
-    let mut paths = Vec::new();
-    for path in valid {
-        if paths.iter().any(|parent: &PathBuf| path.starts_with(parent)) {
+    valid.sort_by(|left, right| left.path.cmp(&right.path));
+    let mut paths: Vec<Entry> = Vec::new();
+    for entry in valid {
+        if paths.iter().any(|parent| entry.path.starts_with(&parent.path)) {
             continue;
         }
-        paths.push(path);
+        paths.push(entry);
     }
     Ok((paths, ignored))
+}
+
+pub(crate) fn inspect(ctx: &Ctx) -> Result<(Vec<String>, Vec<String>)> {
+    let (entries, ignored) = resolve(ctx)?;
+    let valid = entries.iter().map(|entry| entry.path.display().to_string()).collect();
+    Ok((valid, ignored))
 }
 
 fn path_size(path: &Path) -> u64 {
@@ -239,6 +363,14 @@ impl Target for Custom {
         "Paths listed in ~/.config/fwclx/paths.toml; protected system locations are refused"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Custom
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["config"]
+    }
+
     fn safe_default(&self) -> bool {
         false
     }
@@ -251,15 +383,23 @@ impl Target for Custom {
 
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let (paths, ignored) = resolve(ctx)?;
+        let filtered = ctx.filter_paths(paths.iter().map(|entry| entry.path.clone()).collect());
         let mut bytes = 0;
         let mut details = Vec::new();
 
-        for path in &paths {
+        for path in &filtered {
             let size = path_size(path);
+            let trash = ctx.trash
+                || paths.iter().find(|entry| &entry.path == path).is_some_and(|entry| entry.trash);
             bytes += size;
-            details.push(format!("{}: {}", path.display(), human(size)));
+            details.push(format!(
+                "{}: {}{}",
+                path.display(),
+                human(size),
+                if trash { " (trash)" } else { "" }
+            ));
         }
-        if paths.is_empty() && config_path(ctx).is_file() {
+        if filtered.is_empty() && config_path(ctx).is_file() {
             details.push("no valid cleanup paths configured".into());
         }
         details.extend(ignored);
@@ -269,19 +409,47 @@ impl Target for Custom {
 
     fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
         let before = self.scan(ctx)?.bytes;
-        let (paths, _) = resolve(ctx)?;
+        let (raw_entries, _) = resolve(ctx)?;
+        let entries: Vec<Entry> = ctx
+            .filter_paths(raw_entries.iter().map(|entry| entry.path.clone()).collect())
+            .into_iter()
+            .filter_map(|path| raw_entries.iter().find(|entry| entry.path == path).cloned())
+            .collect();
         let mut actions = Vec::new();
 
-        for path in paths {
+        for entry in entries {
+            let use_trash = ctx.trash || entry.trash;
             if !apply {
-                actions.push(format!("would remove {}", path.display()));
+                if use_trash {
+                    actions.push(format!("would move to trash {}", entry.path.display()));
+                } else {
+                    actions.push(format!("would remove {}", entry.path.display()));
+                }
                 continue;
             }
-            let result =
-                if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
-            match result {
-                Ok(()) => actions.push(format!("removed {}", path.display())),
-                Err(error) => actions.push(format!("failed to remove {}: {error}", path.display())),
+            if use_trash {
+                match move_to_trash(ctx, &entry.path) {
+                    Ok(destination) => actions.push(format!(
+                        "moved to trash {} -> {}",
+                        entry.path.display(),
+                        destination.display()
+                    )),
+                    Err(error) => {
+                        actions.push(format!("failed to trash {}: {error}", entry.path.display()))
+                    }
+                }
+            } else {
+                let result = if entry.path.is_dir() {
+                    fs::remove_dir_all(&entry.path)
+                } else {
+                    fs::remove_file(&entry.path)
+                };
+                match result {
+                    Ok(()) => actions.push(format!("removed {}", entry.path.display())),
+                    Err(error) => {
+                        actions.push(format!("failed to remove {}: {error}", entry.path.display()))
+                    }
+                }
             }
         }
 
@@ -312,7 +480,9 @@ mod tests {
         let content = fs::read_to_string(&path).unwrap();
         assert!(content.contains('#'));
         assert!(content.contains("example-old-archives"));
-        assert_eq!(parse_config(&content).unwrap(), Vec::<String>::new());
+        let parsed = parse_config(&content).unwrap();
+        assert!(parsed.paths.is_empty());
+        assert!(!parsed.trash);
 
         fs::write(&path, "paths = [\"~/keep\"]\n").unwrap();
         ensure_config(&base).unwrap();
@@ -324,10 +494,14 @@ mod tests {
     #[test]
     fn parses_paths_config() {
         let content = "paths = [\n  \"~/old\",\n  \"/var/tmp/example\",\n]\n";
-        assert_eq!(
-            parse_config(content).unwrap(),
-            vec!["~/old".to_string(), "/var/tmp/example".to_string()]
-        );
+        let parsed = parse_config(content).unwrap();
+        assert_eq!(parsed.paths, vec!["~/old".to_string(), "/var/tmp/example".to_string()]);
+        assert!(!parsed.trash);
+        assert!(parsed.trash_paths.is_empty());
+        let parsed =
+            parse_config("paths = [\"~/old\"]\ntrash = true\ntrash_paths = [\"~/old\"]\n").unwrap();
+        assert!(parsed.trash);
+        assert_eq!(parsed.trash_paths, vec!["~/old".to_string()]);
         assert!(parse_config("paths = \"/tmp\"").is_err());
         assert!(parse_config("paths = [1]").is_err());
     }

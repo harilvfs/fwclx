@@ -62,13 +62,23 @@ impl Target for Logs {
         "Rotated /var/log files (*.gz, *.bz2, *.old, *.1, ...) and crash/coredump files"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Logs
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["system"]
+    }
+
     fn privileged(&self, ctx: &Ctx) -> bool {
         ctx.distro.family != Family::Termux
     }
 
-    fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
-        let log_bytes = total(&files_in("/var/log", Some(2), true));
-        let core_bytes = total(&crash_files());
+    fn scan(&self, ctx: &Ctx) -> Result<Scan> {
+        let logs = ctx.filter_paths(files_in("/var/log", Some(2), true));
+        let cores = ctx.filter_paths(crash_files());
+        let log_bytes = total(&logs);
+        let core_bytes = total(&cores);
 
         let mut details = Vec::new();
         if log_bytes > 0 {
@@ -82,8 +92,8 @@ impl Target for Logs {
     }
 
     fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
-        let logs = files_in("/var/log", Some(2), true);
-        let cores = crash_files();
+        let logs = ctx.filter_paths(files_in("/var/log", Some(2), true));
+        let cores = ctx.filter_paths(crash_files());
         let bytes = total(&logs) + total(&cores);
 
         if logs.is_empty() && cores.is_empty() {

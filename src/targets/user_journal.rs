@@ -39,6 +39,14 @@ impl Target for UserJournal {
         "Per-user systemd journal logs (keeps the most recent 200 MiB)"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Logs
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["systemd"]
+    }
+
     fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
         if !has("journalctl") {
             return Ok(Scan::default());
@@ -53,7 +61,11 @@ impl Target for UserJournal {
         })
     }
 
-    fn clean(&self, _ctx: &Ctx, apply: bool) -> Result<Clean> {
+    fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
+        let vacuum = match ctx.older_than {
+            Some(duration) => format!("--vacuum-time={}s", duration.as_secs()),
+            None => "--vacuum-size=200M".to_string(),
+        };
         if !has("journalctl") {
             return Ok(Clean {
                 freed:   0,
@@ -76,26 +88,25 @@ impl Target for UserJournal {
 
         if !apply {
             return Ok(Clean {
-                freed:   reclaimable,
+                freed:   if ctx.older_than.is_some() { before } else { reclaimable },
                 actions: vec![
                     "would run: journalctl --user --rotate".into(),
-                    "would run: journalctl --user --vacuum-size=200M".into(),
+                    format!("would run: journalctl --user {vacuum}"),
                 ],
             });
         }
 
         let rotate =
             std::process::Command::new("journalctl").args(["--user", "--rotate"]).status()?;
-        let vacuum = std::process::Command::new("journalctl")
-            .args(["--user", "--vacuum-size=200M"])
-            .status()?;
+        let vacuum_status =
+            std::process::Command::new("journalctl").args(["--user", &vacuum]).status()?;
         let after = usage().unwrap_or(before);
         let freed = before.saturating_sub(after);
         Ok(Clean {
             freed,
             actions: vec![
                 format!("ran: journalctl --user --rotate ({rotate})"),
-                format!("ran: journalctl --user --vacuum-size=200M ({vacuum})"),
+                format!("ran: journalctl --user {vacuum} ({vacuum_status})"),
             ],
         })
     }

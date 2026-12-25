@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 
-use crate::size::{dir_size, human};
+use crate::size::human;
 use crate::target::{Clean, Ctx, Scan, Target, has, run_capture};
 
 pub struct Trash;
@@ -110,16 +110,38 @@ impl Target for Trash {
         "Files in the user's trash (freedesktop spec, ~/.Trash, and mounted drives)"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::System
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["trash"]
+    }
+
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let mut bytes = 0;
         let mut details = Vec::new();
 
         for dir in dirs(ctx) {
-            if dir.is_dir() {
-                let size = dir_size(&dir);
-                bytes += size;
-                details.push(format!("{}: {}", ctx.display_path(&dir), human(size)));
+            if !is_real_dir(&dir) {
+                continue;
             }
+            let entries: Vec<PathBuf> = fs::read_dir(&dir)
+                .map(|read| read.flatten().map(|entry| entry.path()).collect())
+                .unwrap_or_default();
+            let mut entries = ctx.filter_paths(entries);
+            entries.sort();
+            if entries.is_empty() {
+                continue;
+            }
+            let size: u64 = entries.iter().map(|path| crate::size::dir_size(path)).sum();
+            bytes += size;
+            details.push(format!(
+                "{}: {} item(s), {}",
+                ctx.display_path(&dir),
+                entries.len(),
+                human(size)
+            ));
         }
 
         Ok(Scan { bytes, details })
@@ -140,8 +162,8 @@ impl Target for Trash {
                 continue;
             }
             if let Ok(entries) = fs::read_dir(&dir) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
+                let paths: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
+                for path in ctx.filter_paths(paths) {
                     if path.is_dir() {
                         let _ = fs::remove_dir_all(&path);
                     } else {

@@ -37,7 +37,7 @@ fn entries(ctx: &Ctx) -> Vec<PathBuf> {
         paths.push(legacy_thumbnails);
     }
     paths.sort();
-    paths
+    ctx.filter_paths(paths)
 }
 
 fn path_size(path: &Path) -> u64 {
@@ -61,6 +61,14 @@ impl Target for Caches {
 
     fn description(&self) -> &'static str {
         "User cache entries under XDG_CACHE_HOME and legacy ~/.thumbnails (browser caches use the opt-in browser target)"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Caches
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["xdg"]
     }
 
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {

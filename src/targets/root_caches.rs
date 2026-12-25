@@ -61,14 +61,22 @@ impl Target for RootCaches {
         "Root user's XDG cache directory (requires root)"
     }
 
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Caches
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["root"]
+    }
+
     fn privileged(&self, ctx: &Ctx) -> bool {
         ctx.distro.family != Family::Termux
     }
 
-    fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
+    fn scan(&self, ctx: &Ctx) -> Result<Scan> {
         let mut bytes = 0;
         let mut details = Vec::new();
-        for path in paths() {
+        for path in ctx.filter_paths(paths().to_vec()) {
             if path.exists() {
                 let size = size(&path);
                 if size > 0 {
@@ -82,7 +90,10 @@ impl Target for RootCaches {
 
     fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
         let before = self.scan(ctx)?.bytes;
-        let existing: Vec<PathBuf> = paths().into_iter().filter(|path| path.exists()).collect();
+        let existing: Vec<PathBuf> = ctx
+            .filter_paths(paths().into_iter().filter(|path| path.exists()).collect())
+            .into_iter()
+            .collect();
 
         if existing.is_empty() {
             return Ok(Clean { freed: 0, actions: vec!["nothing to remove".into()] });

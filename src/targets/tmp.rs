@@ -133,7 +133,7 @@ fn owned_and_stale(path: &Path, uid: u32, cutoff: SystemTime, open: &BTreeSet<Pa
     file_type.is_file() && !in_use(path, open)
 }
 
-fn stale_entries() -> Option<Vec<PathBuf>> {
+fn stale_entries(ctx: &Ctx) -> Option<Vec<PathBuf>> {
     let cutoff = SystemTime::now().checked_sub(Duration::from_secs(MAX_AGE_DAYS * 24 * 60 * 60))?;
     let uid = unsafe { libc::geteuid() };
     let open = open_paths()?;
@@ -158,7 +158,7 @@ fn stale_entries() -> Option<Vec<PathBuf>> {
         root_entries.sort();
         found.extend(root_entries);
     }
-    Some(found)
+    Some(ctx.filter_paths(found))
 }
 
 fn path_size(path: &Path) -> u64 {
@@ -182,8 +182,16 @@ impl Target for Tmp {
         "Current user's unused files in /tmp, /var/tmp, and Termux $PREFIX/tmp older than 10 days"
     }
 
-    fn scan(&self, _ctx: &Ctx) -> Result<Scan> {
-        let Some(entries) = stale_entries() else {
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::System
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["tmp"]
+    }
+
+    fn scan(&self, ctx: &Ctx) -> Result<Scan> {
+        let Some(entries) = stale_entries(ctx) else {
             return Ok(Scan {
                 bytes:   0,
                 details: vec!["skipped: cannot check for open files on this system".into()],
@@ -218,7 +226,7 @@ impl Target for Tmp {
     }
 
     fn clean(&self, ctx: &Ctx, apply: bool) -> Result<Clean> {
-        let Some(entries) = stale_entries() else {
+        let Some(entries) = stale_entries(ctx) else {
             return Ok(Clean {
                 freed:   0,
                 actions: vec!["skipped: cannot check for open files on this system".into()],

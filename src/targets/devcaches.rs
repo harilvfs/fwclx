@@ -143,7 +143,7 @@ fn paths(ctx: &Ctx) -> Vec<PathBuf> {
         }
         paths.push(path);
     }
-    paths
+    ctx.filter_paths(paths)
 }
 
 pub struct DevCaches;
@@ -159,6 +159,14 @@ impl Target for DevCaches {
 
     fn description(&self) -> &'static str {
         "Caches outside XDG_CACHE_HOME declared by cache variables or hidden tool directories"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Caches
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["development"]
     }
 
     fn scan(&self, ctx: &Ctx) -> Result<Scan> {

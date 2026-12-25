@@ -285,7 +285,7 @@ pub(crate) fn cache_paths(ctx: &Ctx) -> Vec<PathBuf> {
         }
     }
 
-    found.into_iter().collect()
+    ctx.filter_paths(found.into_iter().collect())
 }
 
 impl Target for Browser {
@@ -299,6 +299,14 @@ impl Target for Browser {
 
     fn description(&self) -> &'static str {
         "Installed browser caches detected from desktop entries"
+    }
+
+    fn category(&self) -> crate::target::Category {
+        crate::target::Category::Browsers
+    }
+
+    fn tags(&self) -> &'static [&'static str] {
+        &["cache"]
     }
 
     fn safe_default(&self) -> bool {
