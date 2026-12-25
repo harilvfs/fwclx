@@ -2,6 +2,48 @@
 
 Cross-distribution Linux cleanup CLI with a mouse-driven TUI and a built-in popup terminal.
 
+## [1.4.0](https://github.com/harilvfs/fwclx/compare/v1.3.1...v1.4.0) - 2026-12-25
+
+
+### 🚀 Features
+
+
+- [3757caf](https://github.com/harilvfs/fwclx/commit/3757cafb4811a08233a9a0e818032ed180b915d9) Add config, target metadata, filters, and custom path trash by @harilvfs
+
+- [90dfaee](https://github.com/harilvfs/fwclx/commit/90dfaee5ed5ea71c8ec24e8895c6ddc166a7cde4) Add structured output and cleanup history by @harilvfs
+
+- [6f55a7f](https://github.com/harilvfs/fwclx/commit/6f55a7fba152a25bc751b5f208a03d66d1ce00c7) Add doctor diagnostics command by @harilvfs
+
+- [1f3b135](https://github.com/harilvfs/fwclx/commit/1f3b1352da7a03a23b46a0a778c55d0174c086fe) Add optional systemd user timer setup by @harilvfs
+
+- [c415eeb](https://github.com/harilvfs/fwclx/commit/c415eebaa310ff9360fc8749d0d0eab87f7f4128) Add tui multi-select, filtering, help, and confirmation previews by @harilvfs
+
+- [1e1e5bf](https://github.com/harilvfs/fwclx/commit/1e1e5bf66b2f1f1cc4221a94a20fdb46753fb462) Add browser-style scrollbars to scrollable tui views by @harilvfs
+
+
+
+### 💼 Other
+
+
+- [89ea2ea](https://github.com/harilvfs/fwclx/commit/89ea2ea0a7b16bc06efffcf0b5e455019ba7e041)  *(deps)* Bump taiki-e/install-action from 2.91.2 to 2.91.5 (#16) by @dependabot[bot] in [#16](https://github.com/harilvfs/fwclx/pull/16)
+
+- [878d4d6](https://github.com/harilvfs/fwclx/commit/878d4d6761d6b2daab6264e14733c6ba6cda4b69)  *(deps)* Bump libc from 0.2.191 to 0.2.192 (#15) by @dependabot[bot] in [#15](https://github.com/harilvfs/fwclx/pull/15)
+
+
+
+### 📚 Documentation
+
+
+- [d8b2be2](https://github.com/harilvfs/fwclx/commit/d8b2be23f7b0a442138bc5a31f99d0cd6f698c98) Document tui, config, output, and timer features by @harilvfs
+
+- [8c3361f](https://github.com/harilvfs/fwclx/commit/8c3361f9dcef72a43812ea216b5e3a0d219e6466)  *(site)* Update documentation and interactive tui preview by @harilvfs
+
+- [3507ad2](https://github.com/harilvfs/fwclx/commit/3507ad25298aaf58b5e5fbeaa59ff2c9acfabf51) Trim duplicate readme details by @harilvfs
+
+- [804e8af](https://github.com/harilvfs/fwclx/commit/804e8af77c1f2bb64ea62e03c53d8a8a138fd1bb) Move website links to readme intro by @harilvfs
+
+
+
 ## [1.3.1](https://github.com/harilvfs/fwclx/compare/v1.3.0...v1.3.1) - 2026-12-20
 
 
