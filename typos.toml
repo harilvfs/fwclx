@@ -4,4 +4,4 @@ ratatui = "ratatui"
 caf = "caf"
 
 [files]
-extend-exclude = ["build", "target", "man"]
+extend-exclude = ["build", "target", "man", "CHANGELOG.md"]
