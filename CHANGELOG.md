@@ -2,6 +2,27 @@
 
 Cross-distribution Linux cleanup CLI with a mouse-driven TUI and a built-in popup terminal.
 
+## [1.4.1](https://github.com/harilvfs/fwclx/compare/v1.4.0...v1.4.1) - 2026-12-25
+
+
+### 🐛 Bug Fixes
+
+
+- [6d357a4](https://github.com/harilvfs/fwclx/commit/6d357a4af5c3efd02fbd0e3ce1c9f1a061688fa7)  *(tui)* Keep theme and terminal popups inside the list panel by @harilvfs
+
+- [a0cce9a](https://github.com/harilvfs/fwclx/commit/a0cce9af96508897c6515bf2486284667259e764)  *(tui)* Improve active marker contrast in theme selector by @harilvfs
+
+
+
+### ⚙️ Miscellaneous Tasks
+
+
+- [9f83b83](https://github.com/harilvfs/fwclx/commit/9f83b83e754f1a204f16b167f6e8fdfe6ac09864) Ignore caf in typos checks by @harilvfs
+
+- [3b91d06](https://github.com/harilvfs/fwclx/commit/3b91d06cee6648f80e7cf39900ef1e8fbe70dbcb) Exclude changelog from typos checks by @harilvfs
+
+
+
 ## [1.4.0](https://github.com/harilvfs/fwclx/compare/v1.3.1...v1.4.0) - 2026-12-25
 
 
