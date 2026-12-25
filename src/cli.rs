@@ -149,11 +149,17 @@ pub enum Command {
         #[arg(long)]
         edit:  bool,
     },
-    /// install shell completions, man page, and desktop entry
+    /// install shell completions plus man page and desktop entry
     Setup {
         /// preview what would be installed without writing files
         #[arg(long)]
-        dry_run: bool,
+        dry_run:        bool,
+        /// also install and enable a systemd user timer (systemd user session only)
+        #[arg(long)]
+        timer:          bool,
+        /// systemd calendar expression for --timer (default daily)
+        #[arg(long, value_name = "ON_CALENDAR", requires = "timer")]
+        timer_schedule: Option<String>,
     },
     /// generate shell completions
     Completions {
@@ -593,7 +599,9 @@ pub fn run(cli: Cli) -> Result<()> {
             let ctx = context(Vec::new(), Vec::new(), None, None, false)?;
             run_config(&ctx, path, check, edit)
         }
-        Command::Setup { dry_run } => setup::run_setup(dry_run),
+        Command::Setup { dry_run, timer, timer_schedule } => {
+            setup::run_setup(dry_run, timer, timer_schedule)
+        }
         Command::Completions { shell } => setup::run_completions(shell),
         Command::CheckUpdate => update::run_check_update(),
         Command::Update => update::run_update(),

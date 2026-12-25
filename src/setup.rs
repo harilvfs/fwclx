@@ -8,7 +8,7 @@ use clap_complete::Shell;
 
 use crate::cli::Cli;
 use crate::distro::{Distro, Family};
-use crate::target::privilege_command;
+use crate::target::{has, privilege_command};
 
 const DESKTOP_FILE: &str = "[Desktop Entry]
 Name=fwclx
@@ -225,6 +225,38 @@ fn add_existing(entries: &mut Vec<Removal>, label: &'static str, path: PathBuf) 
     }
 }
 
+fn systemd_user_dir() -> Option<PathBuf> {
+    let base = xdg_config_dir().or_else(|| home_dir().map(|home| home.join(".config")))?;
+    Some(base.join("systemd/user"))
+}
+
+fn timer_paths() -> Option<(PathBuf, PathBuf)> {
+    let dir = systemd_user_dir()?;
+    Some((dir.join("fwclx-clean.service"), dir.join("fwclx-clean.timer")))
+}
+
+fn timer_units(schedule: &str) -> Result<(String, String)> {
+    let schedule = schedule.trim();
+    if schedule.is_empty()
+        || schedule.contains('\n')
+        || schedule.contains('\r')
+        || schedule.chars().any(char::is_control)
+    {
+        bail!("invalid timer schedule: must be a single OnCalendar expression");
+    }
+    let exe = std::env::current_exe()
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|_| "fwclx".to_string());
+    let escaped = exe.replace('\\', "\\\\").replace('"', "\\\"");
+    let service = format!(
+        "[Unit]\nDescription=Clean safe fwclx targets\n\n[Service]\nType=oneshot\nExecStart=\"{escaped}\" clean --apply --yes\n"
+    );
+    let timer = format!(
+        "[Unit]\nDescription=Run fwclx cleanup\n\n[Timer]\nOnCalendar={schedule}\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n"
+    );
+    Ok((service, timer))
+}
+
 fn uninstall_entries(keep_config: bool) -> Vec<Removal> {
     let mut entries = Vec::new();
 
@@ -252,6 +284,10 @@ fn uninstall_entries(keep_config: bool) -> Vec<Removal> {
         for dir in config_dirs() {
             add_existing(&mut entries, "config directory", dir);
         }
+    }
+    if let Some((service, timer)) = timer_paths() {
+        add_existing(&mut entries, "systemd user service", service);
+        add_existing(&mut entries, "systemd user timer", timer);
     }
 
     entries
@@ -415,6 +451,11 @@ pub fn run_uninstall(dry_run: bool, yes: bool, keep_config: bool) -> Result<()> 
         let verb = if dry_run { "would clean" } else { "will clean" };
         println!("{verb} cargo metadata: {}", path.display());
     }
+    let timer_installed =
+        timer_paths().is_some_and(|(service, timer)| service.exists() || timer.exists());
+    if timer_installed && dry_run {
+        println!("would run: systemctl --user disable --now fwclx-clean.timer");
+    }
     if dry_run {
         return Ok(());
     }
@@ -430,6 +471,12 @@ pub fn run_uninstall(dry_run: bool, yes: bool, keep_config: bool) -> Result<()> 
         }
     }
 
+    if timer_installed && has("systemctl") {
+        let _ = std::process::Command::new("systemctl")
+            .args(["--user", "disable", "--now", "fwclx-clean.timer"])
+            .status();
+    }
+
     for entry in &entries {
         remove_entry(&entry.path)?;
         println!("removed {}: {}", entry.label, entry.path.display());
@@ -442,7 +489,18 @@ pub fn run_uninstall(dry_run: bool, yes: bool, keep_config: bool) -> Result<()> 
     Ok(())
 }
 
-pub fn run_setup(dry_run: bool) -> Result<()> {
+pub fn run_setup(dry_run: bool, timer: bool, timer_schedule: Option<String>) -> Result<()> {
+    if timer && is_termux() {
+        bail!(
+            "systemd user timers are not available on Termux; use cron or termux-job-scheduler instead"
+        );
+    }
+    if timer && !dry_run && !has("systemctl") {
+        bail!("`--timer` needs a systemd user session (systemctl not found)");
+    }
+    let schedule = timer_schedule.unwrap_or_else(|| "daily".to_string());
+    let timer_contents = if timer { Some(timer_units(&schedule)?) } else { None };
+
     if dry_run {
         println!("dry run: no files written");
     }
@@ -486,11 +544,42 @@ pub fn run_setup(dry_run: bool) -> Result<()> {
         installed.push(("app icon", icon_png_path));
     }
 
+    if let Some((service, timer_unit)) = timer_contents
+        && let Some((service_path, timer_path)) = timer_paths()
+    {
+        write_file(&service_path, service.as_bytes(), dry_run)?;
+        installed.push(("systemd user service", service_path));
+        write_file(&timer_path, timer_unit.as_bytes(), dry_run)?;
+        installed.push(("systemd user timer", timer_path));
+    }
+
     for (label, path) in installed {
         if dry_run {
             println!("would install {label}: {}", path.display());
         } else {
             println!("installed {label}: {}", path.display());
+        }
+    }
+
+    if timer {
+        if dry_run {
+            println!("would run: systemctl --user daemon-reload");
+            println!("would run: systemctl --user enable --now fwclx-clean.timer");
+        } else {
+            let reload = std::process::Command::new("systemctl")
+                .args(["--user", "daemon-reload"])
+                .status()
+                .context("failed to run systemctl --user daemon-reload")?;
+            let enable = std::process::Command::new("systemctl")
+                .args(["--user", "enable", "--now", "fwclx-clean.timer"])
+                .status()
+                .context("failed to run systemctl --user enable --now fwclx-clean.timer")?;
+            if !reload.success() || !enable.success() {
+                bail!(
+                    "systemd units were installed but could not be enabled (daemon-reload: {reload}, enable: {enable})"
+                );
+            }
+            println!("enabled systemd user timer: fwclx-clean.timer ({schedule})");
         }
     }
 
