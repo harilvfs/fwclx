@@ -56,6 +56,7 @@
         <a href="#safety">Safety</a>
         <a href="#install">Install</a>
         <a href="#usage">Usage</a>
+        <a href="#custom">Config</a>
         <a href="#targets">Targets</a>
         <a href="#distros">Distros</a>
         <a href="#themes">Themes</a>
@@ -116,7 +117,7 @@
             <div class="console-title">
               <span>fwclx</span>
               <span class="console-title-sep">/</span>
-              <span class="console-title-view">targets</span>
+              <span class="console-title-view" id="console-title-view">targets</span>
             </div>
             <div class="console-tools">
               <button class="replay-btn" id="preview-replay" type="button" aria-label="Replay scan preview" title="Replay scan preview">
@@ -170,36 +171,42 @@
               </div>
               <div class="term-list" id="term-list">
                 <button class="term-row" type="button" data-id="pkgcache" data-desc="Old downloaded packages or unreachable store paths kept by the distribution." data-size="2.4 GiB" data-tag="root" style="--i:0">
+                  <span class="term-check" aria-hidden="true">[ ]</span>
                   <span class="term-name">pkgcache</span>
                   <span class="term-desc">Package caches</span>
                   <span class="term-size">2.4 GiB</span>
                   <span class="term-tag tag-root">(root)</span>
                 </button>
                 <button class="term-row selected" type="button" aria-pressed="true" data-id="builds" data-desc="Rust target/ and node_modules/ directories next to project manifests." data-size="1.8 GiB" data-tag="safe" style="--i:1">
+                  <span class="term-check" aria-hidden="true">[ ]</span>
                   <span class="term-name">builds</span>
                   <span class="term-desc">Project build artifacts</span>
                   <span class="term-size">1.8 GiB</span>
                   <span class="term-tag tag-safe">(safe)</span>
                 </button>
                 <button class="term-row" type="button" data-id="journal" data-desc="System systemd journal logs, keeping the most recent 200 MiB." data-size="420 MiB" data-tag="root" style="--i:2">
+                  <span class="term-check" aria-hidden="true">[ ]</span>
                   <span class="term-name">journal</span>
                   <span class="term-desc">System journal</span>
                   <span class="term-size">420 MiB</span>
                   <span class="term-tag tag-root">(root)</span>
                 </button>
                 <button class="term-row" type="button" data-id="cargo" data-desc="Downloaded crate sources and cache, re-fetched on the next build." data-size="640 MiB" data-tag="safe" style="--i:3">
+                  <span class="term-check" aria-hidden="true">[ ]</span>
                   <span class="term-name">cargo</span>
                   <span class="term-desc">Cargo registry cache</span>
                   <span class="term-size">640 MiB</span>
                   <span class="term-tag tag-safe">(safe)</span>
                 </button>
                 <button class="term-row" type="button" data-id="tool-caches" data-desc="Go, Gradle, Maven, NuGet, Composer, Bazel, ccache, and sccache caches outside XDG_CACHE_HOME." data-size="1.1 GiB" data-tag="opt-in" style="--i:4">
+                  <span class="term-check" aria-hidden="true">[ ]</span>
                   <span class="term-name">tool-caches</span>
                   <span class="term-desc">Language toolchain caches</span>
                   <span class="term-size">1.1 GiB</span>
                   <span class="term-tag tag-opt">(opt-in)</span>
                 </button>
                 <button class="term-row" type="button" data-id="browser" data-desc="Browser caches detected from installed desktop entries." data-size="870 MiB" data-tag="opt-in" style="--i:5">
+                  <span class="term-check" aria-hidden="true">[ ]</span>
                   <span class="term-name">browser</span>
                   <span class="term-desc">Detected browser caches</span>
                   <span class="term-size">870 MiB</span>
@@ -207,19 +214,65 @@
                 </button>
               </div>
               <div class="term-empty" id="term-empty" hidden>No targets match that filter.</div>
-              <div class="term-footer" aria-hidden="true">
+              <div class="term-footer" id="term-footer" aria-hidden="true">
                 <span><span class="key">j/k</span> move</span>
                 <span><span class="key">Enter</span> run</span>
+                <span><span class="key">m</span> multi-select</span>
                 <span><span class="key">/</span> filter</span>
                 <span><span class="key">t</span> theme</span>
-                <span><span class="key">r</span> rescan</span>
+                <span><span class="key">?</span> help</span>
                 <span><span class="key">q</span> quit</span>
               </div>
             </div>
           </div>
 
-          <div class="run-popup" id="run-popup" role="dialog" aria-modal="true" aria-labelledby="popup-title" hidden>
-            <div class="run-popup-inner">
+          <div class="run-popup help-popup" id="help-popup" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+            <div class="run-popup-inner help-popup-inner">
+              <div class="popup-head">
+                <span id="help-title">keyboard shortcuts</span>
+                <button class="popup-close" id="help-close" type="button" aria-label="Close help">
+                  <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+                </button>
+              </div>
+              <div class="help-scroll" id="help-scroll" tabindex="0">
+                <p class="help-section">navigation</p>
+                <div class="help-row"><kbd>j/k or Up/Down</kbd><span>move selection</span></div>
+                <div class="help-row"><kbd>PgUp/PgDn</kbd><span>jump ten rows</span></div>
+                <div class="help-row"><kbd>g/G or Home/End</kbd><span>jump to top or bottom</span></div>
+                <div class="help-row"><kbd>click / wheel</kbd><span>select, scroll, or double-click run</span></div>
+                <p class="help-section">actions</p>
+                <div class="help-row"><kbd>Enter / c</kbd><span>run current target or selected targets</span></div>
+                <div class="help-row"><kbd>/</kbd><span>filter id, name, description, category, or tag</span></div>
+                <div class="help-row"><kbd>s</kbd><span>cycle sort order size, name, id, category</span></div>
+                <div class="help-row"><kbd>C</kbd><span>cycle category filter</span></div>
+                <div class="help-row"><kbd>o</kbd><span>show or hide opt-in targets</span></div>
+                <div class="help-row"><kbd>R</kbd><span>show or hide root targets</span></div>
+                <div class="help-row"><kbd>r</kbd><span>rescan targets</span></div>
+                <div class="help-row"><kbd>t</kbd><span>open theme selector</span></div>
+                <div class="help-row"><kbd>?</kbd><span>open this scrollable help</span></div>
+                <div class="help-row"><kbd>q / Esc</kbd><span>quit fwclx (Esc clears active filter first)</span></div>
+                <p class="help-section">multi-select</p>
+                <div class="help-row"><kbd>m</kbd><span>toggle multi-select mode (off by default)</span></div>
+                <div class="help-row"><kbd>Space</kbd><span>toggle current selection in multi-select mode</span></div>
+                <div class="help-row"><kbd>A / x / X</kbd><span>select visible safe-default targets or clear selection</span></div>
+                <div class="help-row"><kbd>Enter</kbd><span>run selected targets (needs at least one)</span></div>
+                <div class="help-row"><kbd>Esc / q</kbd><span>exit multi-select and clear selection</span></div>
+                <p class="help-section">confirmation and popup</p>
+                <div class="help-row"><kbd>y</kbd><span>apply cleanup after confirmation</span></div>
+                <div class="help-row"><kbd>p</kbd><span>open full dry-run popup in confirm</span></div>
+                <div class="help-row"><kbd>n / Esc</kbd><span>cancel confirmation</span></div>
+                <div class="help-row"><kbd>j/k or PgUp/PgDn</kbd><span>scroll confirmation details (wheel works too)</span></div>
+                <div class="help-row"><kbd>PgUp/PgDn</kbd><span>scroll popup terminal</span></div>
+                <div class="help-row"><kbd>Ctrl+C</kbd><span>interrupt running cleanup</span></div>
+                <div class="help-row"><kbd>Enter</kbd><span>close finished popup</span></div>
+                <p class="help-section">legend</p>
+                <div class="help-row"><kbd>[x]</kbd><span>selected target in multi-select mode</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="run-popup confirm-popup" id="run-popup" role="dialog" aria-modal="true" aria-labelledby="popup-title" hidden>
+            <div class="run-popup-inner confirm-popup-inner">
               <div class="popup-head">
                 <span id="popup-title">fwclx clean builds</span>
                 <button class="popup-close" id="popup-close" type="button" aria-label="Close preview">
@@ -241,7 +294,7 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
             </div>
           </div>
         </figure>
-        <p class="console-note" id="console-note">Interactive preview. Hover or click the terminal, then use j/k, Enter, /, t, r, and q. Click a target to inspect it; nothing here touches real files.</p>
+        <p class="console-note" id="console-note">Interactive preview. Hover or click the terminal, then use j/k, Enter, /, t, r, q, and <code>?</code> for help. Press <code>m</code> for opt-in multi-select, <code>Space</code> to mark rows, <code>A</code> for visible safe defaults, <code>x</code> or <code>X</code> to clear, and <code>Esc</code> to leave. Nothing here touches real files.</p>
       </div>
     </section>
 
@@ -255,7 +308,7 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
       <div class="bento">
         <article class="feature-card feature-lead">
           <h3>Dry run by default</h3>
-          <p><code>fwclx scan</code> and <code>fwclx clean</code> show what would happen first. Nothing is deleted until you pass <code>--apply</code> or confirm inside the TUI.</p>
+          <p><code>fwclx scan</code> and <code>fwclx clean</code> show what would happen first. Nothing is deleted until you pass <code>--apply</code> or confirm inside the TUI. Cleanup runs can be structured with <code>--json</code> and are recorded in local history.</p>
           <div class="mini-command"><code>$ fwclx clean</code><span class="mini-state">dry run</span><button class="copy-btn mini-copy" type="button" aria-label="Copy fwclx clean"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
         </article>
 
@@ -283,8 +336,23 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
         </article>
 
         <article class="feature-card">
+          <h3>Multi-select on demand</h3>
+          <p>Multi-select is off by default. Press <code>m</code>, mark rows with <code>Space</code>, select all visible safe defaults with <code>A</code>, and press <code>Enter</code> to review only the selected targets. <code>Esc</code> or <code>q</code> leaves the mode and clears the marks. <code>?</code> opens a grouped, scrollable shortcut popup.</p>
+        </article>
+
+        <article class="feature-card">
+          <h3>Filters and structured output</h3>
+          <p><code>--older-than</code>, <code>--keep</code>, <code>--exclude</code>, <code>--root</code>, and <code>--category</code> narrow scan, clean, and TUI work. Global <code>--quiet</code>, <code>--verbose</code>, and <code>--color</code> tune output; <code>--json</code> covers targets, scan, clean, doctor, and history.</p>
+        </article>
+
+        <article class="feature-card">
+          <h3>Diagnostics, config, and history</h3>
+          <p><code>fwclx doctor</code> (alias <code>info</code>) reports distro, tools, paths, config, and target status. <code>config.toml</code> stores excludes, roots, disabled targets, and trash mode; <code>paths.toml</code> holds custom paths. Runs are logged to <code>history.jsonl</code> and shown by <code>fwclx history</code>.</p>
+        </article>
+
+        <article class="feature-card">
           <h3>Setup in one command</h3>
-          <p><code>fwclx setup</code> installs bash, zsh, and fish completions, the <code>fwclx(1)</code> man page, and a desktop entry. On Termux it skips the desktop entry.</p>
+          <p><code>fwclx setup</code> installs bash, zsh, and fish completions, the <code>fwclx(1)</code> man page, and a desktop entry. On Termux it skips the desktop entry. Add <code>--timer</code> to install and enable a systemd user timer for safe defaults.</p>
         </article>
 
         <article class="feature-card">
@@ -327,7 +395,7 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
           </article>
           <article class="guard-item">
             <h3>Custom paths checked twice</h3>
-            <p>Opt-in paths in <code>paths.toml</code> must be absolute or use <code>~</code>, <code>$HOME</code>, or <code>${HOME}</code>. Relative paths, symlinks, mount points, credential directories, and protected locations are refused.</p>
+            <p>Opt-in paths in <code>paths.toml</code> must be absolute or use <code>~</code>, <code>$HOME</code>, or <code>${HOME}</code>. Relative paths, symlinks, mount points, credential directories, and protected locations are refused. Trash mode can move eligible custom paths to the XDG trash instead of deleting them.</p>
           </article>
         </div>
       </div>
@@ -353,6 +421,7 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
         <li><code>journal</code> and <code>user-journal</code> keep the most recent 200 MiB. <code>tmp</code> only removes current-user files older than 10 days.</li>
         <li><code>browser</code>, <code>app-caches</code>, <code>game-caches</code>, <code>desktop-index</code>, <code>tool-caches</code>, <code>test-caches</code>, <code>container-cache</code>, <code>containers</code>, <code>orphans</code>, <code>leftovers</code>, and <code>custom</code> are opt-in.</li>
         <li>All opt-in targets print a warning before running and still require explicit confirmation. <code>orphans</code>, <code>containers</code>, and <code>leftovers</code> are report only.</li>
+        <li><code>exclude</code> and <code>disabled_targets</code> in <code>config.toml</code> keep paths and targets out of default runs. Disabled targets stay selectable by id, and <code>--trash</code> or <code>trash = true</code> moves eligible custom paths to the XDG trash.</li>
         <li><code>system-caches</code> is opt-in, requires root, and only removes an allowlist of regenerable directories under <code>/var/cache</code>; package databases and debconf data are never touched.</li>
         <li>Privileged actions run directly as root, or through <code>sudo</code> or <code>doas</code> when available. Termux commands run as the user without root.</li>
       </ul>
@@ -440,8 +509,8 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
     <section class="wrap section" id="usage">
       <div class="section-head">
         <p class="eyebrow">COMMAND LINE</p>
-        <h2>Four moves to a cleaner disk.</h2>
-        <p>Inside the TUI, press <code>?</code> for shortcuts. These commands cover scanning, cleaning, browsing, setup, and updates.</p>
+        <h2>A short command set, from scan to timer.</h2>
+        <p>Inside the TUI, press <code>?</code> for the scrollable shortcut popup. Scan, clean, and TUI share filtering flags: <code>--root</code>, <code>--exclude</code>, <code>--older-than</code>, <code>--keep</code>, <code>--category</code>, and <code>--trash</code>.</p>
       </div>
 
       <div class="usage-grid">
@@ -460,11 +529,19 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
             <code>fwclx scan builds --root ~/code</code>
             <button class="copy-btn" type="button" aria-label="Copy project root scan command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
+          <div class="cmdline">
+            <code>fwclx scan --older-than 14d --keep 2 --exclude '~/Projects/keep'</code>
+            <button class="copy-btn" type="button" aria-label="Copy filtered scan command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+          <div class="cmdline">
+            <code>fwclx scan --category build --json</code>
+            <button class="copy-btn" type="button" aria-label="Copy category scan command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
         </article>
 
         <article class="usage-card">
           <h3>Review and clean</h3>
-          <p>Without <code>--apply</code>, clean stays a dry run. Add <code>-y</code> to skip confirmation in scripts.</p>
+          <p>Without <code>--apply</code>, clean stays a dry run. Add <code>-y</code> to skip confirmation in scripts, or <code>--trash</code> to move eligible custom paths to the XDG trash.</p>
           <div class="cmdline">
             <code>fwclx clean</code>
             <button class="copy-btn" type="button" aria-label="Copy clean dry run command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
@@ -477,18 +554,26 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
             <code>fwclx clean caches builds -y --apply</code>
             <button class="copy-btn" type="button" aria-label="Copy selected clean command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
+          <div class="cmdline">
+            <code>fwclx clean custom --apply --trash --yes</code>
+            <button class="copy-btn" type="button" aria-label="Copy trash clean command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
         </article>
 
         <article class="usage-card">
-          <h3>Browse and theme</h3>
-          <p>Scan in the background, filter with <code>/</code>, move with <code>j</code> and <code>k</code>, and open a cleanup popup with <code>Enter</code>.</p>
+          <h3>Browse, multi-select, and theme</h3>
+          <p>The TUI scans in the background and supports mouse input. Press <code>m</code> to enable opt-in multi-select, mark rows with <code>Space</code>, and run them with <code>Enter</code>. Confirmation previews a dry run; <code>p</code> opens the full popup. Use <code>--ascii</code> for plain glyphs and <code>--no-mouse</code> to disable mouse capture.</p>
           <div class="cmdline">
             <code>fwclx tui</code>
             <button class="copy-btn" type="button" aria-label="Copy TUI command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
           <div class="cmdline">
-            <code>fwclx targets</code>
-            <button class="copy-btn" type="button" aria-label="Copy targets command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+            <code>fwclx tui --category build --ascii --no-mouse</code>
+            <button class="copy-btn" type="button" aria-label="Copy TUI fallback command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+          <div class="cmdline">
+            <code>fwclx targets --category build --json</code>
+            <button class="copy-btn" type="button" aria-label="Copy targets JSON command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
           <div class="cmdline">
             <code>fwclx --set-theme nord</code>
@@ -501,8 +586,37 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
         </article>
 
         <article class="usage-card">
-          <h3>Setup and upkeep</h3>
-          <p>Install completions, the man page, and desktop entry; update in place; or preview uninstall paths before removing anything.</p>
+          <h3>Diagnostics and configuration</h3>
+          <p><code>doctor</code> (alias <code>info</code>) reports the detected distro, privilege tool, paths, config, available tools, and target status. <code>config</code> prints or validates configuration, or opens <code>config.toml</code> in your editor.</p>
+          <div class="cmdline">
+            <code>fwclx doctor</code>
+            <button class="copy-btn" type="button" aria-label="Copy doctor command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+          <div class="cmdline">
+            <code>fwclx doctor --json</code>
+            <button class="copy-btn" type="button" aria-label="Copy doctor JSON command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+          <div class="cmdline">
+            <code>fwclx config --path</code>
+            <button class="copy-btn" type="button" aria-label="Copy config path command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+          <div class="cmdline">
+            <code>fwclx config --check</code>
+            <button class="copy-btn" type="button" aria-label="Copy config check command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+          <div class="cmdline">
+            <code>fwclx config --edit</code>
+            <button class="copy-btn" type="button" aria-label="Copy config edit command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+          <div class="cmdline">
+            <code>fwclx history --limit 10 --json</code>
+            <button class="copy-btn" type="button" aria-label="Copy history JSON command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+        </article>
+
+        <article class="usage-card">
+          <h3>Setup, timers, and upkeep</h3>
+          <p>Install completions, the man page, and desktop entry; optionally install a systemd user timer; update in place; or preview uninstall paths before removing anything.</p>
           <div class="cmdline">
             <code>fwclx setup</code>
             <button class="copy-btn" type="button" aria-label="Copy setup command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
@@ -510,6 +624,10 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
           <div class="cmdline">
             <code>fwclx setup --dry-run</code>
             <button class="copy-btn" type="button" aria-label="Copy setup dry run command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
+          <div class="cmdline">
+            <code>fwclx setup --timer --timer-schedule daily</code>
+            <button class="copy-btn" type="button" aria-label="Copy timer setup command"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
           <div class="cmdline">
             <code>fwclx check-update</code>
@@ -534,6 +652,8 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
         </article>
       </div>
 
+      <p class="note section-note">Global flags: <code>--quiet</code> suppresses non-essential output, <code>--verbose</code> adds context such as distro and config paths, and <code>--color auto|always|never</code> controls color (also respects <code>NO_COLOR</code>). <code>--json</code> is available on <code>targets</code>, <code>scan</code>, <code>clean</code>, <code>doctor</code>/<code>info</code>, and <code>history</code>. Categories are packages, logs, caches, browsers, build, containers, system, and custom.</p>
+
       <div class="upkeep-band" id="upkeep">
         <div>
           <p class="eyebrow">UPDATING AND UNINSTALL</p>
@@ -542,39 +662,70 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
         <div class="upkeep-copy">
           <p><code>fwclx check-update</code> makes one GitHub API request to report whether a newer release exists. It uses <code>GITHUB_TOKEN</code> or <code>GH_TOKEN</code> when set and explains rate limits without retrying.</p>
           <p><code>fwclx update</code> checks for <code>cargo-binstall</code> and <code>cargo</code>, uses them when available, and otherwise downloads the latest Linux or Termux release directly over HTTPS. It verifies the SHA-256 checksum and replaces the running binary using <code>sudo</code> or <code>doas</code> when needed.</p>
-          <p><code>fwclx uninstall</code> removes the binary from <code>/usr/local/bin</code>, <code>~/.cargo/bin</code>, <code>~/.local/bin</code>, or <code>$PREFIX/bin</code> on Termux, along with shell completions, the man page, the desktop entry, and the fwclx config directory. Use <code>--dry-run</code> to preview, <code>--yes</code> to skip confirmation, or <code>--keep-config</code> to keep the config.</p>
+          <p><code>fwclx uninstall</code> removes the binary from <code>/usr/local/bin</code>, <code>~/.cargo/bin</code>, <code>~/.local/bin</code>, or <code>$PREFIX/bin</code> on Termux, along with shell completions, the man page, the desktop entry, systemd timer units, and the fwclx config directory. Cleanup history stays in the state directory. Use <code>--dry-run</code> to preview, <code>--yes</code> to skip confirmation, or <code>--keep-config</code> to keep the config.</p>
         </div>
       </div>
 
       <div class="shortcut-band">
         <div class="shortcut-copy">
           <p class="eyebrow">INSIDE THE TUI</p>
-          <h3>Keyboard first, mouse welcome.</h3>
-          <p>The list scans in the background, so the interface opens immediately. Cleanups run in a real PTY inside a centered popup, so <code>sudo</code> or <code>doas</code> prompts and colored output work normally. The selected row uses a full-width primary bar with square accent caps, and status tags appear inline.</p>
+          <h3>Keyboard first, multi-select on demand.</h3>
+          <p>The list scans in the background, so the interface opens immediately. Cleanups run in a real PTY inside a centered popup, so <code>sudo</code> or <code>doas</code> prompts and colored output work normally. Confirmation shows a live dry-run preview and <code>p</code> opens the full popup. Scrollable views show a browser-style scrollbar with up/down arrows and a proportional thumb only when content overflows. Multi-select is off by default: press <code>m</code>, mark rows with <code>Space</code>, and press <code>Esc</code> or <code>q</code> to leave and clear marks. Press <code>?</code> for the grouped, scrollable help popup.</p>
         </div>
         <div class="shortcut-grid">
           <span><kbd>j</kbd><kbd>k</kbd> move, arrows and wheel</span>
+          <span><kbd>PgUp</kbd><kbd>PgDn</kbd> jump ten rows</span>
+          <span><kbd>g</kbd><kbd>G</kbd> top or bottom</span>
           <span><kbd>click</kbd><kbd>dblclick</kbd> select or run</span>
-          <span><kbd>Enter</kbd><kbd>c</kbd> run selected</span>
-          <span><kbd>y</kbd> confirm in popup</span>
-          <span><kbd>/</kbd> filter targets</span>
+          <span><kbd>Enter</kbd><kbd>c</kbd> run current or selected</span>
+          <span><kbd>m</kbd> toggle multi-select (off by default)</span>
+          <span><kbd>Space</kbd> toggle selection in multi-select</span>
+          <span><kbd>A</kbd><kbd>x</kbd><kbd>X</kbd> select visible safe defaults or clear</span>
+          <span><kbd>/</kbd> filter id, name, description, category, tag</span>
+          <span><kbd>s</kbd><kbd>C</kbd> cycle sort or category</span>
+          <span><kbd>o</kbd><kbd>R</kbd> toggle opt-in or root targets</span>
           <span><kbd>r</kbd> rescan</span>
           <span><kbd>t</kbd> theme selector</span>
+          <span><kbd>?</kbd> scrollable help popup</span>
+          <span><kbd>y</kbd><kbd>p</kbd><kbd>n</kbd> apply, preview, cancel</span>
+          <span><kbd>j</kbd><kbd>k</kbd><kbd>PgUp</kbd><kbd>PgDn</kbd> scroll confirmation details</span>
           <span><kbd>PgUp</kbd><kbd>PgDn</kbd> scroll popup</span>
           <span><kbd>Ctrl+C</kbd> interrupt popup</span>
           <span><kbd>Enter</kbd> close finished popup</span>
-          <span><kbd>q</kbd><kbd>Esc</kbd> quit</span>
+          <span><kbd>q</kbd> quit; <kbd>Esc</kbd> clear filter, exit multi-select, or quit</span>
         </div>
       </div>
 
       <div class="custom-callout" id="custom">
         <div>
-          <p class="eyebrow">CUSTOM PATHS</p>
-          <h3>Opt-in paths in <code>~/.config/fwclx/paths.toml</code></h3>
+          <p class="eyebrow">CONFIGURATION AND CUSTOM PATHS</p>
+          <h3>Two small TOML files keep your rules.</h3>
+          <pre class="config-sample"># ~/.config/fwclx/config.toml
+exclude = ["~/.cache/keep-me"]
+roots = ["~/Projects", "~/src"]
+disabled_targets = ["game-caches"]
+trash = false
+
+# ~/.config/fwclx/paths.toml
+paths = ["~/Downloads/old.iso"]
+trash = true
+trash_paths = ["~/Downloads/old.iso"]</pre>
         </div>
         <div class="custom-copy">
-          <p>On first run fwclx creates a commented sample and never overwrites an existing file. Uncomment and edit the paths you no longer need, then preview with <code>fwclx scan custom</code> or delete with <code>fwclx clean custom --apply</code>.</p>
+          <p>Settings live in <code>$XDG_CONFIG_HOME/fwclx/config.toml</code> (usually <code>~/.config/fwclx/config.toml</code>). <code>exclude</code> skips paths or globs in scan and clean, <code>roots</code> overrides the default project roots, <code>disabled_targets</code> removes targets from default runs while keeping them selectable by id, and <code>trash = true</code> moves eligible custom paths to the XDG trash. CLI <code>--exclude</code> and <code>--trash</code> add to these values for that run.</p>
+          <p>Custom paths stay in <code>$XDG_CONFIG_HOME/fwclx/paths.toml</code>. On first run fwclx creates commented samples and never overwrites existing files. List paths under <code>paths</code>, or set <code>trash = true</code> or list <code>trash_paths</code> to move only those entries to the XDG trash. Preview with <code>fwclx scan custom</code>, clean with <code>fwclx clean custom --apply</code>, and validate both files with <code>fwclx config --check</code>.</p>
           <p>Paths must be absolute or start with <code>~</code>, <code>$HOME</code>, or <code>${HOME}</code>. Relative paths, symlinks, mount points, credential directories, package databases, boot or kernel paths, container storage, and other protected locations are refused.</p>
+        </div>
+      </div>
+
+      <div class="upkeep-band" id="automation">
+        <div>
+          <p class="eyebrow">HISTORY AND AUTOMATION</p>
+          <h3>Keep a receipt and schedule safe defaults.</h3>
+        </div>
+        <div class="upkeep-copy">
+          <p>Every <code>fwclx clean</code> run appends a JSONL entry to <code>$XDG_STATE_HOME/fwclx/history.jsonl</code> (usually <code>~/.local/state/fwclx/history.jsonl</code>). Both dry runs and applied runs are recorded with timestamp, mode, total freed, and per-target actions; TUI confirmation previews are hidden from history. View newest entries with <code>fwclx history [--limit N]</code> or <code>fwclx history --json</code>.</p>
+          <p><code>fwclx setup --timer</code> writes <code>fwclx-clean.service</code> and <code>fwclx-clean.timer</code> under the systemd user directory and enables the timer. It runs the current fwclx binary with <code>clean --apply --yes</code> for safe default targets on the supplied <code>--timer-schedule</code> OnCalendar expression (default <code>daily</code>). Timers need a systemd user session and are unavailable on Termux; <code>fwclx uninstall</code> disables and removes the units.</p>
         </div>
       </div>
     </section>
@@ -583,7 +734,7 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
       <div class="section-head">
         <p class="eyebrow">TARGETS</p>
         <h2>Built around real leftovers.</h2>
-        <p>Every built-in target with the privilege and risk tag shown in the TUI. Availability depends on your system and installed tools.</p>
+        <p>Every built-in target with the privilege and risk tag shown in the TUI. Targets also carry categories and searchable tags for <code>--category</code>, <code>--json</code>, and TUI filtering with <code>/</code>. Availability depends on your system and installed tools.</p>
       </div>
 
       <div class="target-toolbar">
@@ -719,7 +870,7 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
         </article>
         <article class="target-item" data-tag="opt-in">
           <div class="target-head"><span class="target-name">custom</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Paths listed in <code>~/.config/fwclx/paths.toml</code>; protected locations are refused.</p>
+          <p>Paths listed in <code>~/.config/fwclx/paths.toml</code>, including optional XDG trash mode; protected locations are refused.</p>
         </article>
       </div>
     </section>
@@ -812,7 +963,7 @@ Run the dummy cleanup?  [y] yes  [n] no</pre>
       </div>
 
       <div class="about-strip">
-        <p>fwclx is a single Rust binary with a Ratatui interface. It reads the distribution, tools, and paths already present on your machine, then reports what is reclaimable before touching anything. Scanning stays local; network access is used only when you run <code>fwclx check-update</code> or <code>fwclx update</code>. Updates verify the release checksum before replacing the binary.</p>
+        <p>fwclx is a single Rust binary with a Ratatui interface. It reads the distribution, tools, and paths already present on your machine, then reports what is reclaimable before touching anything. Config, theme state, and cleanup history stay under XDG directories. Scanning stays local; network access is used only when you run <code>fwclx check-update</code> or <code>fwclx update</code>. Updates verify the release checksum before replacing the binary.</p>
         <div class="about-facts">
           <span>Rust + Ratatui</span>
           <span>Linux + Termux</span>

@@ -261,6 +261,11 @@
     const emptyState = $('term-empty');
     const themeDialog = $('theme-dialog');
     const replayButton = $('preview-replay');
+    const titleView = $('console-title-view');
+    const footer = $('term-footer');
+    const helpPopup = $('help-popup');
+    const helpScroll = $('help-scroll');
+    const helpClose = $('help-close');
     if (!consoleEl || !rows.length) return;
 
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -268,9 +273,11 @@
     let lastTrigger = null;
     let hovering = false;
     let popupState = 'confirm';
-    let popupRow = null;
+    let popupRows = [];
     let popupTimer = 0;
     let replayTimer = 0;
+    let multiSelect = false;
+    const selectedIds = new Set();
 
     rows.forEach((row) => {
       row.dataset.search = [
@@ -296,6 +303,98 @@
       });
       if (detailName) detailName.textContent = row.dataset.id || '';
       if (detailDesc) detailDesc.textContent = row.dataset.desc || '';
+    };
+
+    const selectedRows = () => rows.filter((row) => selectedIds.has(row.dataset.id));
+
+    const syncFooter = () => {
+      if (!footer) return;
+      const keys = multiSelect
+        ? [
+            ['Space', 'select'],
+            ['A', 'all safe'],
+            ['x/X', 'clear'],
+            ['Enter', 'run selected'],
+            ['m/Esc', 'exit multi'],
+            ['?', 'help'],
+          ]
+        : [
+            ['j/k', 'move'],
+            ['Enter', 'run'],
+            ['m', 'multi-select'],
+            ['/', 'filter'],
+            ['t', 'theme'],
+            ['?', 'help'],
+            ['q', 'quit'],
+          ];
+      footer.replaceChildren(...keys.map(([key, label]) => {
+        const span = document.createElement('span');
+        const badge = document.createElement('span');
+        badge.className = 'key';
+        badge.textContent = key;
+        span.append(badge, document.createTextNode(` ${label}`));
+        return span;
+      }));
+    };
+
+    const syncMultiUi = () => {
+      consoleEl.classList.toggle('multi-select', multiSelect);
+      rows.forEach((row) => {
+        const checked = multiSelect && selectedIds.has(row.dataset.id);
+        row.classList.toggle('checked', checked);
+        const check = row.querySelector('.term-check');
+        if (check) check.textContent = checked ? '[x]' : '[ ]';
+      });
+      if (titleView) {
+        titleView.textContent = multiSelect
+          ? `targets · multi-select: ${selectedIds.size} selected`
+          : 'targets';
+      }
+      syncFooter();
+    };
+
+    const toggleMultiSelect = () => {
+      multiSelect = !multiSelect;
+      if (!multiSelect) selectedIds.clear();
+      syncMultiUi();
+      toast(multiSelect ? 'Multi-select on: Space toggles rows, Esc exits' : 'Multi-select off');
+    };
+
+    const toggleRowSelection = (row) => {
+      if (!multiSelect || !row) return;
+      const id = row.dataset.id;
+      if (!id) return;
+      if (!selectedIds.delete(id)) selectedIds.add(id);
+      syncMultiUi();
+    };
+
+    const selectVisibleSafe = () => {
+      if (!multiSelect) return;
+      rows.forEach((row) => {
+        if (!row.hidden && row.dataset.tag !== 'opt-in' && row.dataset.id) selectedIds.add(row.dataset.id);
+      });
+      syncMultiUi();
+    };
+
+    const clearSelection = () => {
+      if (!multiSelect) return;
+      selectedIds.clear();
+      syncMultiUi();
+    };
+
+    const openHelp = () => {
+      if (!helpPopup) return;
+      helpPopup.hidden = false;
+      if (helpScroll) {
+        helpScroll.scrollTop = 0;
+        helpScroll.focus({ preventScroll: true });
+      }
+    };
+
+    const closeHelp = () => {
+      if (!helpPopup || helpPopup.hidden) return;
+      helpPopup.hidden = true;
+      consoleEl.focus({ preventScroll: true });
     };
 
     const applyConsoleFilter = (value) => {
@@ -368,40 +467,46 @@
       if (!popup || popup.hidden) return;
       clearPopupTimer();
       popup.hidden = true;
+      popupRows = [];
       setPopupState('confirm');
       if (lastTrigger && document.contains(lastTrigger)) lastTrigger.focus();
       lastTrigger = null;
     };
 
-    const confirmText = (row) => [
-      `$ fwclx clean ${row.dataset.id || 'target'}`,
-      '',
-      `target ${row.dataset.id || 'target'}`,
-      `size   ${row.dataset.size || '0 MiB'} reclaimable`,
-      `note   ${row.dataset.desc || 'Cleanup preview'}`,
-      '',
-      'Dry run complete. Nothing was deleted.',
-      'Run the dummy cleanup?  [y] yes  [n] no',
-    ].join('\n');
+    const rowIds = (list) => list.map((row) => row.dataset.id || 'target').join(' ');
 
-    const openPopup = (row, trigger) => {
-      if (!popup || !row) return;
+    const confirmText = (list) => {
+      const lines = [`$ fwclx clean ${rowIds(list)}`, ''];
+      list.forEach((row) => {
+        lines.push(`target ${row.dataset.id || 'target'}`);
+        lines.push(`size   ${row.dataset.size || '0 MiB'} reclaimable`);
+        lines.push(`note   ${row.dataset.desc || 'Cleanup preview'}`);
+        lines.push('');
+      });
+      lines.push('Dry run complete. Nothing was deleted.');
+      lines.push('Run the dummy cleanup?  [y] yes  [n] no');
+      return lines.join('\n');
+    };
+
+    const openPopup = (targetRows, trigger) => {
+      const list = (Array.isArray(targetRows) ? targetRows : [targetRows]).filter(Boolean);
+      if (!popup || !list.length) return;
       clearPopupTimer();
-      popupRow = row;
+      popupRows = list;
       lastTrigger = trigger || runButton || null;
-      if (popupTitle) popupTitle.textContent = `fwclx clean ${row.dataset.id || 'target'}`;
-      if (popupOutput) popupOutput.textContent = confirmText(row);
+      if (popupTitle) popupTitle.textContent = `fwclx clean ${rowIds(list)}`;
+      if (popupOutput) popupOutput.textContent = confirmText(list);
       setPopupState('confirm');
       popup.hidden = false;
       if (popupNo) popupNo.focus();
     };
 
     const cancelCleanup = () => {
-      if (!popup || popup.hidden || popupState !== 'confirm' || !popupRow) return;
+      if (!popup || popup.hidden || popupState !== 'confirm' || !popupRows.length) return;
       clearPopupTimer();
       if (popupOutput) {
         popupOutput.textContent = [
-          `$ fwclx clean ${popupRow.dataset.id || 'target'}`,
+          `$ fwclx clean ${rowIds(popupRows)}`,
           '',
           'Cancelled. Nothing was touched.',
         ].join('\n');
@@ -411,19 +516,18 @@
     };
 
     const startCleanup = () => {
-      if (!popup || popup.hidden || popupState !== 'confirm' || !popupRow) return;
-      const id = popupRow.dataset.id || 'target';
-      const size = popupRow.dataset.size || '0 MiB';
-      const lines = [
-        `$ fwclx clean ${id} --apply`,
-        '',
-        `scan   ${id}`,
-        `size   ${size} reclaimable`,
+      if (!popup || popup.hidden || popupState !== 'confirm' || !popupRows.length) return;
+      const lines = [`$ fwclx clean ${rowIds(popupRows)} --apply`, ''];
+      popupRows.forEach((row) => {
+        lines.push(`scan   ${row.dataset.id || 'target'}`);
+        lines.push(`size   ${row.dataset.size || '0 MiB'} reclaimable`);
+      });
+      lines.push(
         'clean  clearing cached entries...',
-        `done   ${size} reclaimed (illustrative)`,
+        `done   ${popupRows.length} target${popupRows.length === 1 ? '' : 's'} processed (illustrative)`,
         '',
         'Preview only. No real files were touched.',
-      ];
+      );
       setPopupState('running');
       if (!popupOutput) {
         setPopupState('done');
@@ -471,6 +575,9 @@
 
     const quitPreview = () => {
       resetFilter();
+      multiSelect = false;
+      selectedIds.clear();
+      syncMultiUi();
       hovering = false;
       if (consoleEl.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
@@ -481,11 +588,29 @@
 
     rows.forEach((row) => {
       row.addEventListener('click', () => selectRow(row));
-      row.addEventListener('dblclick', () => openPopup(row, row));
+      row.addEventListener('dblclick', () => {
+        if (!multiSelect) openPopup([row], row);
+      });
     });
     selectRow(selectedRow);
+    syncMultiUi();
 
-    if (runButton) runButton.addEventListener('click', () => openPopup(selectedRow, runButton));
+    if (runButton) {
+      runButton.addEventListener('click', () => {
+        const chosen = multiSelect ? selectedRows() : [selectedRow];
+        if (!chosen.length) {
+          toast('Select at least one row with Space first');
+          return;
+        }
+        openPopup(chosen, runButton);
+      });
+    }
+    if (helpClose) helpClose.addEventListener('click', closeHelp);
+    if (helpPopup) {
+      helpPopup.addEventListener('click', (event) => {
+        if (event.target === helpPopup) closeHelp();
+      });
+    }
     if (popupClose) popupClose.addEventListener('click', closePopup);
     if (popupYes) {
       popupYes.addEventListener('click', () => {
@@ -542,7 +667,31 @@
     });
 
     document.addEventListener('keydown', (event) => {
+      if (!helpPopup || helpPopup.hidden) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = event.key;
+      const close = key === 'Escape' || key === 'q' || key === 'Q' || key === '?';
+      const nav = ['j', 'k', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'];
+      if (!close && !nav.includes(key)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (close) {
+        closeHelp();
+        return;
+      }
+      if (!helpScroll) return;
+      const page = Math.max(40, helpScroll.clientHeight - 36);
+      if (key === 'j' || key === 'ArrowDown') helpScroll.scrollTop += 32;
+      else if (key === 'k' || key === 'ArrowUp') helpScroll.scrollTop -= 32;
+      else if (key === 'PageDown') helpScroll.scrollTop += page;
+      else if (key === 'PageUp') helpScroll.scrollTop -= page;
+      else if (key === 'Home') helpScroll.scrollTop = 0;
+      else if (key === 'End') helpScroll.scrollTop = helpScroll.scrollHeight;
+    });
+
+    document.addEventListener('keydown', (event) => {
       if (!popup || popup.hidden) return;
+      if (helpPopup && !helpPopup.hidden) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (event.key === 'Escape') {
@@ -557,12 +706,34 @@
         event.preventDefault();
         if (popupState === 'confirm') cancelCleanup();
         else if (popupState === 'cancelled' || popupState === 'done') closePopup();
+      } else if (popupState === 'confirm' && popupOutput) {
+        const page = Math.max(32, popupOutput.clientHeight - 36);
+        if (event.key === 'j' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          popupOutput.scrollTop += 32;
+        } else if (event.key === 'k' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          popupOutput.scrollTop -= 32;
+        } else if (event.key === 'PageDown') {
+          event.preventDefault();
+          popupOutput.scrollTop += page;
+        } else if (event.key === 'PageUp') {
+          event.preventDefault();
+          popupOutput.scrollTop -= page;
+        } else if (event.key === 'Home') {
+          event.preventDefault();
+          popupOutput.scrollTop = 0;
+        } else if (event.key === 'End') {
+          event.preventDefault();
+          popupOutput.scrollTop = popupOutput.scrollHeight;
+        }
       }
     });
 
     document.addEventListener('keydown', (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (popup && !popup.hidden) return;
+      if (helpPopup && !helpPopup.hidden) return;
       if (document.querySelector('dialog[open]')) return;
       const target = event.target;
       if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -577,16 +748,42 @@
       } else if (key === 'k' || key === 'ArrowUp') {
         event.preventDefault();
         moveSelection(-1);
+      } else if (key === 'g' || key === 'G') {
+        const list = visibleRows();
+        if (!list.length) return;
+        event.preventDefault();
+        selectRow(key === 'g' ? list[0] : list[list.length - 1]);
       } else if (key === 'Enter') {
         if (target instanceof Element) {
           const control = target.closest('button');
           if (control && control.id !== 'run-preview' && !control.classList.contains('term-row')) return;
         }
-        event.preventDefault();
-        if (selectedRow) {
-          const trigger = target instanceof Element ? target.closest('button') || selectedRow : selectedRow;
-          openPopup(selectedRow, trigger);
+        const chosen = multiSelect ? selectedRows() : (selectedRow ? [selectedRow] : []);
+        if (!chosen.length) {
+          if (multiSelect) toast('Select at least one row with Space first');
+          return;
         }
+        event.preventDefault();
+        const trigger = target instanceof Element ? target.closest('button') || selectedRow : selectedRow;
+        openPopup(chosen, trigger);
+      } else if (key === 'm') {
+        event.preventDefault();
+        toggleMultiSelect();
+      } else if (key === ' ') {
+        if (!multiSelect) return;
+        event.preventDefault();
+        toggleRowSelection(selectedRow);
+      } else if (key === 'A') {
+        if (!multiSelect) return;
+        event.preventDefault();
+        selectVisibleSafe();
+      } else if (key === 'x' || key === 'X') {
+        if (!multiSelect) return;
+        event.preventDefault();
+        clearSelection();
+      } else if (key === '?') {
+        event.preventDefault();
+        openHelp();
       } else if (key === '/') {
         event.preventDefault();
         openFilter();
@@ -596,11 +793,23 @@
       } else if (key === 'r' || key === 'R') {
         event.preventDefault();
         resetFilter();
+        multiSelect = false;
+        selectedIds.clear();
+        syncMultiUi();
         replay();
         toast(`Rescanned ${rows.length} illustrative targets`);
+      } else if (key === 'Escape') {
+        event.preventDefault();
+        if (multiSelect) toggleMultiSelect();
+        else if (filterInput && filterInput.value.trim()) {
+          resetFilter();
+          toast('Filter cleared');
+        } else if (filterWrap && !filterWrap.hidden) resetFilter();
+        else quitPreview();
       } else if (key === 'q' || key === 'Q') {
         event.preventDefault();
-        quitPreview();
+        if (multiSelect) toggleMultiSelect();
+        else quitPreview();
       }
     });
 
