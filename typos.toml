@@ -1,6 +1,7 @@
 [default]
 [default.extend-words]
 ratatui = "ratatui"
+caf = "caf"
 
 [files]
 extend-exclude = ["build", "target", "man"]
