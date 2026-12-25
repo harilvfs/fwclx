@@ -864,6 +864,7 @@ impl App {
         self.draw_help(frame, chunks[3]);
 
         let list_bounds = self.list_area;
+        let overlay_bounds = if list_bounds.height > 0 { list_bounds } else { area };
         let mode = std::mem::replace(&mut self.mode, Mode::List);
         match mode {
             Mode::Confirm(state) => {
@@ -871,7 +872,7 @@ impl App {
                 self.mode = Mode::Confirm(state);
             }
             Mode::Run(mut popup) => {
-                let popup_area = popup_rect(list_bounds);
+                let popup_area = popup_rect(overlay_bounds);
                 popup.render(popup_area, frame.buffer_mut());
                 self.mode = Mode::Run(popup);
             }
@@ -1611,14 +1612,8 @@ impl App {
     fn draw_theme_selector(&self, frame: &mut Frame, index: usize) {
         let theme = &self.theme;
         let screen = frame.area();
-        let width = 56.min(screen.width);
-        let height = (theme::NAMES.len() as u16 + 5).min(screen.height);
-        let area = Rect {
-            x: screen.x + (screen.width - width) / 2,
-            y: screen.y + (screen.height - height) / 2,
-            width,
-            height,
-        };
+        let bounds = if self.list_area.height > 0 { self.list_area } else { screen };
+        let area = centered_rect(bounds, 56, theme::NAMES.len() as u16 + 5);
         Clear.render(area, frame.buffer_mut());
 
         let block = Block::default()
@@ -1634,8 +1629,13 @@ impl App {
 
         let chunks = Layout::default()
             .direction(Direction::Vertical)
-            .constraints([Constraint::Length(1), Constraint::Min(3), Constraint::Length(1)])
+            .constraints([Constraint::Length(1), Constraint::Min(1), Constraint::Length(1)])
             .split(inner);
+        let (current_area, list_area, help_area) = if inner.height >= 3 {
+            (Some(chunks[0]), chunks[1], Some(chunks[2]))
+        } else {
+            (None, inner, None)
+        };
 
         let current = Paragraph::new(Line::from(vec![
             Span::styled("current  ", Style::default().fg(theme.secondary)),
@@ -1644,7 +1644,9 @@ impl App {
                 Style::default().fg(theme.primary).add_modifier(Modifier::BOLD),
             ),
         ]));
-        frame.render_widget(current, chunks[0]);
+        if let Some(area) = current_area {
+            frame.render_widget(current, area);
+        }
 
         let items: Vec<ListItem> = theme::NAMES
             .iter()
@@ -1682,7 +1684,6 @@ impl App {
         let list = List::new(items);
         let mut state = ListState::default();
         state.select(Some(index));
-        let list_area = chunks[1];
         let list_height = list_area.height as usize;
         let scroll_needed = theme::NAMES.len() > list_height && list_height > 0;
         let content_width = list_area.width.saturating_sub(u16::from(scroll_needed));
@@ -1713,7 +1714,9 @@ impl App {
             Span::styled("   Esc ", Style::default().fg(theme.error)),
             Span::styled("cancel", Style::default().fg(theme.foreground)),
         ]));
-        frame.render_widget(help, chunks[2]);
+        if let Some(area) = help_area {
+            frame.render_widget(help, area);
+        }
     }
 }
 
@@ -1811,15 +1814,21 @@ fn highlight(
     spans
 }
 
-fn popup_rect(area: Rect) -> Rect {
-    let width = (area.width * 76 / 100).clamp(56, 96).min(area.width);
-    let height = (area.height * 58 / 100).clamp(12, 24).min(area.height);
+fn centered_rect(area: Rect, width: u16, height: u16) -> Rect {
+    let width = width.min(area.width);
+    let height = height.min(area.height);
     Rect {
         x: area.x + (area.width - width) / 2,
         y: area.y + (area.height - height) / 2,
         width,
         height,
     }
+}
+
+fn popup_rect(area: Rect) -> Rect {
+    let width = (area.width * 76 / 100).clamp(56, 96);
+    let height = (area.height * 58 / 100).clamp(12, 24);
+    centered_rect(area, width, height)
 }
 
 fn install_panic_hook() {
