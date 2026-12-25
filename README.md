@@ -123,21 +123,6 @@ opens `config.toml` in `$EDITOR`.
 | `j`/`k`, `PgUp`/`PgDn`, Home/End | in help: scroll or jump; `q`, `Esc`, or `?` closes |
 | `click`/wheel, double-click | select or scroll; double-click runs outside multi-select |
 
-Scrollbars appear only when content overflows: the target list, confirmation
-details, popup terminal, theme selector, and help overlay use the same up/down
-arrow bar with a proportional thumb that tracks the current scroll position.
-
-Cleanup runs are appended to `$XDG_STATE_HOME/fwclx/history.jsonl` (usually
-`~/.local/state/fwclx/history.jsonl`) and shown by `fwclx history [--json]
-[--limit N]`. Dry-run and apply runs are recorded; TUI confirmation previews
-are not.
-
-`fwclx setup --timer` installs and enables `fwclx-clean.service` and
-`fwclx-clean.timer` under the systemd user directory. The timer runs `fwclx
-clean --apply --yes` for safe default targets using the provided OnCalendar
-schedule (default `daily`). It is unavailable on Termux and `fwclx uninstall`
-disables and removes the units.
-
 The [website](https://harilvfs.github.io/fwclx/) covers the
 [install options](https://harilvfs.github.io/fwclx/#install),
 [command reference and TUI keys](https://harilvfs.github.io/fwclx/#usage),
