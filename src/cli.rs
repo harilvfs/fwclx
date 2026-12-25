@@ -9,7 +9,7 @@ use crate::clean::{self, Options as CleanOptions};
 use crate::distro::Distro;
 use crate::output::{ColorChoice, Output};
 use crate::target::{self, Category, Target};
-use crate::{config, history, setup, size, targets, theme, tui, update};
+use crate::{config, doctor, history, setup, size, targets, theme, tui, update};
 
 #[derive(Parser)]
 #[command(
@@ -120,6 +120,13 @@ pub enum Command {
         /// extra project roots to scan for build artifacts
         #[arg(long = "root")]
         roots: Vec<PathBuf>,
+    },
+    /// show environment diagnostics and target status
+    #[command(alias = "info")]
+    Doctor {
+        /// output json
+        #[arg(long)]
+        json: bool,
     },
     /// show recent cleanup runs
     History {
@@ -573,6 +580,10 @@ pub fn run(cli: Cli) -> Result<()> {
         Command::Tui { roots } => {
             let ctx = context(roots, Vec::new(), None, None, false)?;
             tui::run(&ctx)
+        }
+        Command::Doctor { json } => {
+            let ctx = context(Vec::new(), Vec::new(), None, None, false)?;
+            doctor::run(&ctx, json, output)
         }
         Command::History { json, limit } => {
             let ctx = context(Vec::new(), Vec::new(), None, None, false)?;

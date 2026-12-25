@@ -2,6 +2,7 @@ mod clean;
 pub mod cli;
 mod config;
 mod distro;
+mod doctor;
 mod history;
 mod output;
 mod pty;
