@@ -10,7 +10,7 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 "$BINARY" scan pkgcache --json > "$TMP/scan.json"
 "$BINARY" clean pkgcache --json --no-history > "$TMP/clean.json"
 
-python3 - "$TMP" <<'PY'
+python3 - "$TMP" << 'PY'
 import json
 import pathlib
 import sys
