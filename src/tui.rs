@@ -925,9 +925,10 @@ impl App {
         } else {
             format!("{} targets", self.rows.len())
         };
+        let brand = if self.ascii { " (*) fwclx " } else { " \u{f31a} fwclx " };
         let mut spans = vec![
             Span::styled(
-                " fwclx ",
+                brand,
                 Style::default()
                     .fg(theme.background)
                     .bg(theme.primary)

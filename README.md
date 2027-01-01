@@ -134,6 +134,8 @@ opens `config.toml` in `$EDITOR`.
 | `j`/`k`, `PgUp`/`PgDn`, Home/End | in help: scroll or jump; `q`, `Esc`, or `?` closes |
 | `click`/wheel, double-click | select or scroll; double-click runs outside multi-select |
 
+The header uses the Nerd Fonts Tux glyph. If your terminal font does not include
+Nerd Fonts glyphs, use `fwclx tui --ascii` for the ASCII fallback.
 
 ## Supported distributions
 
