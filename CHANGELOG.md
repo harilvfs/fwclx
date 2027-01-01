@@ -2,6 +2,36 @@
 
 Cross-distribution Linux cleanup CLI with a mouse-driven TUI and a built-in popup terminal.
 
+## [1.5.0](https://github.com/harilvfs/fwclx/compare/v1.4.1...v1.5.0) - 2027-01-01
+
+
+### 🚀 Features
+
+
+- [f83258a](https://github.com/harilvfs/fwclx/commit/f83258a4ef54455470761f7154e7808a68fc3a2f) Improve cleanup previews and distro coverage by @harilvfs
+
+- [4b523f3](https://github.com/harilvfs/fwclx/commit/4b523f3ed69797ce7ceb39c1bd87ed296b99e6d9) Add Nerd Font Tux mark to TUI by @harilvfs
+
+
+
+### 💼 Other
+
+
+- [f0ed5d8](https://github.com/harilvfs/fwclx/commit/f0ed5d87bee498dce99cbf77cdc625a9e967ea77)  *(deps)* Bump ureq from 3.6.0 to 3.6.1 (#23) by @dependabot[bot] in [#23](https://github.com/harilvfs/fwclx/pull/23)
+
+- [4042870](https://github.com/harilvfs/fwclx/commit/404287073571559b54c1b8507b73e193d2401d69)  *(deps)* Bump taiki-e/install-action from 2.91.5 to 2.91.10 (#22) by @dependabot[bot] in [#22](https://github.com/harilvfs/fwclx/pull/22)
+
+- [74e9a6f](https://github.com/harilvfs/fwclx/commit/74e9a6f71e8a7d6e1348bf7a4620bb477369fd8c)  *(deps)* Bump peter-evans/create-pull-request from 8.1.4 to 8.1.5 (#21) by @dependabot[bot] in [#21](https://github.com/harilvfs/fwclx/pull/21)
+
+
+
+### 🎨 Styling
+
+
+- [064273f](https://github.com/harilvfs/fwclx/commit/064273fc155eb7931f1b41a11c9858b6b92c44b7) Format distro smoke script by @harilvfs
+
+
+
 ## [1.4.1](https://github.com/harilvfs/fwclx/compare/v1.4.0...v1.4.1) - 2026-12-25
 
 
