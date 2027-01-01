@@ -482,11 +482,14 @@ impl App {
     }
 
     fn start_confirm(&mut self, ids: Vec<String>) {
-        let mut args = vec!["clean".to_string()];
-        args.extend(ids.iter().cloned());
-        args.push("--json".to_string());
-        args.push("--no-history".to_string());
-        args.extend(Self::context_args(&self.ctx));
+        let mut scan_args = vec!["scan".to_string(), "--json".to_string()];
+        scan_args.extend(ids.iter().cloned());
+        scan_args.extend(Self::context_args(&self.ctx));
+        let mut clean_args = vec!["clean".to_string()];
+        clean_args.extend(ids.iter().cloned());
+        clean_args.push("--json".to_string());
+        clean_args.push("--no-history".to_string());
+        clean_args.extend(Self::context_args(&self.ctx));
 
         let (tx, rx) = mpsc::channel();
         self.preview_rx = Some(rx);
@@ -494,24 +497,50 @@ impl App {
         thread::spawn(move || {
             let result = (|| -> Result<Preview, String> {
                 let exe = std::env::current_exe().map_err(|error| error.to_string())?;
-                let output = std::process::Command::new(exe)
-                    .args(&args)
+                let scan_output = std::process::Command::new(&exe)
+                    .args(&scan_args)
                     .output()
                     .map_err(|error| error.to_string())?;
-                if !output.status.success() {
-                    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+                if !scan_output.status.success() {
+                    let stderr = String::from_utf8_lossy(&scan_output.stderr).trim().to_string();
                     return Err(if stderr.is_empty() {
-                        format!("preview failed ({})", output.status)
+                        format!("scan preview failed ({})", scan_output.status)
                     } else {
                         stderr
                     });
                 }
-                let stdout = String::from_utf8_lossy(&output.stdout);
-                let value: serde_json::Value =
-                    serde_json::from_str(&stdout).map_err(|error| error.to_string())?;
-                let total = value["total_freed"].as_u64().unwrap_or(0);
+                let scan_value: serde_json::Value = serde_json::from_slice(&scan_output.stdout)
+                    .map_err(|error| error.to_string())?;
+                let clean_output = std::process::Command::new(&exe)
+                    .args(&clean_args)
+                    .output()
+                    .map_err(|error| error.to_string())?;
+                if !clean_output.status.success() {
+                    let stderr = String::from_utf8_lossy(&clean_output.stderr).trim().to_string();
+                    return Err(if stderr.is_empty() {
+                        format!("cleanup preview failed ({})", clean_output.status)
+                    } else {
+                        stderr
+                    });
+                }
+                let clean_value: serde_json::Value = serde_json::from_slice(&clean_output.stdout)
+                    .map_err(|error| error.to_string())?;
+                let total = clean_value["total_freed"].as_u64().unwrap_or(0);
                 let mut lines = Vec::new();
-                for target in value["targets"].as_array().into_iter().flatten() {
+                for target in scan_value.as_array().into_iter().flatten() {
+                    let name = target["name"].as_str().unwrap_or("target");
+                    let id = target["id"].as_str().unwrap_or("");
+                    let bytes = target["bytes"].as_u64().unwrap_or(0);
+                    lines.push(format!("{name} ({id}): {} found", human(bytes)));
+                    for detail in target["details"].as_array().into_iter().flatten() {
+                        if let Some(detail) = detail.as_str() {
+                            lines.push(format!("  {detail}"));
+                        }
+                    }
+                }
+                lines.push("".to_string());
+                lines.push("Planned cleanup actions:".to_string());
+                for target in clean_value["targets"].as_array().into_iter().flatten() {
                     let name = target["name"].as_str().unwrap_or("target");
                     let id = target["id"].as_str().unwrap_or("");
                     let freed = target["freed"].as_u64().unwrap_or(0);

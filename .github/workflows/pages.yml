@@ -7,6 +7,13 @@ on:
       - 'site/**'
       - 'install.sh'
       - 'scripts/**'
+      - 'src/targets/**'
+      - 'src/target.rs'
+      - 'src/distro.rs'
+      - 'src/cli.rs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -25,6 +32,10 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          toolchain: nightly-2025-12-31
       - name: Configure Pages
         uses: actions/configure-pages@v6
         with:

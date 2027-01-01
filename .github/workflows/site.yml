@@ -7,6 +7,13 @@ on:
       - 'site/**'
       - 'install.sh'
       - 'scripts/**'
+      - 'src/targets/**'
+      - 'src/target.rs'
+      - 'src/distro.rs'
+      - 'src/cli.rs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
       - 'serve.py'
       - '.github/workflows/site.yml'
   pull_request:
@@ -15,6 +22,13 @@ on:
       - 'site/**'
       - 'install.sh'
       - 'scripts/**'
+      - 'src/targets/**'
+      - 'src/target.rs'
+      - 'src/distro.rs'
+      - 'src/cli.rs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
       - 'serve.py'
       - '.github/workflows/site.yml'
   workflow_dispatch:
@@ -25,6 +39,10 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          toolchain: nightly-2025-12-31
 
       - name: Build static website
         run: sh site/build.sh

@@ -1,0 +1,219 @@
+[
+  {
+    "id": "pkgcache",
+    "description": "Old downloaded packages or unreachable store paths kept by the distribution.",
+    "safe_default": false,
+    "privileged": true,
+    "warning": null
+  },
+  {
+    "id": "journal",
+    "description": "System systemd journal logs, keeping the most recent 200 MiB.",
+    "safe_default": false,
+    "privileged": true,
+    "warning": null
+  },
+  {
+    "id": "user-journal",
+    "description": "Per-user systemd journal logs, keeping the most recent 200 MiB.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "logs",
+    "description": "Rotated /var/log files, crash reports, and coredumps.",
+    "safe_default": false,
+    "privileged": true,
+    "warning": null
+  },
+  {
+    "id": "user-logs",
+    "description": "Rotated logs and crash files under XDG_STATE_HOME.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "home-logs",
+    "description": "Old ~/.xsession-errors, rotated Xorg logs, and crash files under ~/.local/share.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "caches",
+    "description": "User cache entries under XDG_CACHE_HOME and legacy ~/.thumbnails, leaving browser caches for the opt-in target.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "dev-caches",
+    "description": "Caches outside XDG_CACHE_HOME declared by cache variables or hidden tool directories.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "tool-caches",
+    "description": "Go, Conda, Gradle, Maven, NuGet, Composer, Bazel, pnpm, Ruby, Haskell, OCaml, Dart, ML model, ccache, and sccache caches outside XDG_CACHE_HOME.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "cargo",
+    "description": "Downloaded crate sources and cache, re-fetched on the next build.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "rustup-tmp",
+    "description": "Leftover rustup temporary and partial download files.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "builds",
+    "description": "Rust target/ and JavaScript node_modules/ directories next to project manifests.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "test-caches",
+    "description": "Python, JavaScript, and coverage caches inside project roots.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "toolchains",
+    "description": "Installed rustup toolchains that are neither default nor pinned by a project.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "system-caches",
+    "description": "Opt-in. Regenerable allowlisted caches under /var/cache such as appstream, PackageKit, fwupd, fontconfig, man, and swcatalog.",
+    "safe_default": false,
+    "privileged": true,
+    "warning": null
+  },
+  {
+    "id": "flatpak",
+    "description": "Unused Flatpak runtimes from user and system installations.",
+    "safe_default": false,
+    "privileged": true,
+    "warning": null
+  },
+  {
+    "id": "flatpak-apps",
+    "description": "Cache directories for Flatpak apps under ~/.var/app; app data and config stay untouched.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "snap",
+    "description": "Disabled Snap revisions and cached Snap package files.",
+    "safe_default": false,
+    "privileged": true,
+    "warning": null
+  },
+  {
+    "id": "trash",
+    "description": "Files in the freedesktop trash, ~/.Trash, and trash folders on mounted drives.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "tmp",
+    "description": "Current user's unused files in /tmp, /var/tmp, and Termux $PREFIX/tmp older than 10 days.",
+    "safe_default": true,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "root-caches",
+    "description": "The root user's XDG cache directory.",
+    "safe_default": false,
+    "privileged": true,
+    "warning": null
+  },
+  {
+    "id": "browser",
+    "description": "Installed browser caches detected from desktop entries.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "app-caches",
+    "description": "Electron and desktop app cache directories under ~/.config and ~/.local/share; app data and settings stay untouched.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "game-caches",
+    "description": "Steam shader caches and partial download or temp directories, including Flatpak Steam.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "desktop-index",
+    "description": "KDE Baloo and GNOME Tracker index databases; they rebuild automatically.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "container-cache",
+    "description": "Prunes Docker/Podman build cache and dangling images only; containers, networks, and volumes stay untouched.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "orphans",
+    "description": "Report only. Reviews orphaned packages and unneeded dependencies; fwclx never removes packages.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "containers",
+    "description": "Report only. Podman, Docker, containerd, and Distrobox storage is never pruned.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "leftovers",
+    "description": "Report only. Downloaded package, disk image, and installer files in Downloads.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  },
+  {
+    "id": "ostree",
+    "description": "rpm-ostree repository metadata cleanup only; deployments, kernels, and boot entries are never touched.",
+    "safe_default": false,
+    "privileged": true,
+    "warning": null
+  },
+  {
+    "id": "custom",
+    "description": "Paths listed in ~/.config/fwclx/paths.toml, including optional XDG trash mode; protected locations are refused.",
+    "safe_default": false,
+    "privileged": false,
+    "warning": null
+  }
+]

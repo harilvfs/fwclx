@@ -817,11 +817,58 @@
     window.setTimeout(replay, 320);
   }
 
-  function setupFilters() {
+  async function setupFilters() {
     const buttons = Array.from(document.querySelectorAll('.filter-btn'));
-    const items = Array.from(document.querySelectorAll('.target-item'));
+    const ledger = $('target-ledger');
     const count = $('target-count');
-    if (!buttons.length || !items.length) return;
+    if (!buttons.length || !ledger) return;
+    let targets;
+    try {
+      const response = await fetch('targets.json');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      targets = await response.json();
+    } catch {
+      if (count) count.textContent = 'Target catalog unavailable. Rebuild the site or check the connection.';
+      return;
+    }
+
+    const items = targets.map((target) => {
+      const risk = target.privileged ? 'root' : target.safe_default ? 'safe' : 'opt-in';
+      const article = document.createElement('article');
+      article.className = 'target-item';
+      article.dataset.tag = risk;
+      article.dataset.category = target.category || '';
+
+      const head = document.createElement('div');
+      head.className = 'target-head';
+      const name = document.createElement('span');
+      name.className = 'target-name';
+      name.textContent = target.id;
+      const tag = document.createElement('span');
+      tag.className = `tag ${risk === 'root' ? 'tag-root' : risk === 'safe' ? 'tag-safe' : 'tag-opt'}`;
+      tag.textContent = risk === 'root' ? '(root)' : risk === 'safe' ? '(safe)' : '(opt-in)';
+      head.append(name, tag);
+
+      const description = document.createElement('p');
+      description.textContent = target.description;
+      article.append(head, description);
+      if (target.warning) {
+        const warning = document.createElement('p');
+        warning.className = 'target-warning';
+        warning.textContent = target.warning;
+        article.append(warning);
+      }
+      return article;
+    });
+    ledger.replaceChildren(...items);
+    buttons.forEach((button) => {
+      const total = button.dataset.filter === 'all'
+        ? items.length
+        : items.filter((item) => item.dataset.tag === button.dataset.filter).length;
+      const badge = button.querySelector('span');
+      if (badge) badge.textContent = String(total);
+    });
+
     const apply = (filter) => {
       let shown = 0;
       buttons.forEach((button) => {

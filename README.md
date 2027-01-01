@@ -137,12 +137,20 @@ opens `config.toml` in `$EDITOR`.
 
 ## Supported distributions
 
+I checked Arch on my main machine and checked Fedora, Ubuntu, Debian, and
+openSUSE in Distrobox. This does not require a VM. The remaining families below
+are implemented but have not been verified locally yet. To repeat the read-only
+checks inside an existing Distrobox container with `fwclx` on `PATH`, run
+`sh scripts/distro-smoke.sh` from the repository directory; it checks distro
+detection, target listing, package-cache scanning, and a dry-run cleanup preview
+without applying cleanup.
+
 | Family | Package manager | Cache or store |
 |---|---|---|
-| Arch / Manjaro / EndeavourOS / CachyOS / Garuda / Artix / SteamOS | pacman and paccache | `/var/cache/pacman/pkg` |
-| Debian / Ubuntu / Mint / Pop!_OS / Kali / elementary / Zorin | apt | `/var/cache/apt/archives` |
-| Fedora / RHEL / CentOS / Rocky / AlmaLinux / Amazon Linux / Nobara / Bazzite | dnf | `/var/cache/dnf`, `/var/cache/libdnf5` |
-| openSUSE / SUSE | zypper | `/var/cache/zypp` |
+| Arch / Manjaro / EndeavourOS / CachyOS / Garuda / Artix / SteamOS **(Arch checked on main machine)** | pacman and paccache | `/var/cache/pacman/pkg` |
+| Debian / Ubuntu / Mint / Pop!_OS / Kali / elementary / Zorin **(Debian and Ubuntu checked in Distrobox)** | apt | `/var/cache/apt/archives` |
+| Fedora / RHEL / CentOS / Rocky / AlmaLinux / Amazon Linux / Nobara / Bazzite **(Fedora checked in Distrobox)** | dnf | `/var/cache/dnf`, `/var/cache/libdnf5` |
+| openSUSE / SUSE **(openSUSE checked in Distrobox)** | zypper | `/var/cache/zypp` |
 | Alpine / postmarketOS / Chimera **(not tested, assumed setup)** | apk | `/var/cache/apk` |
 | Void **(not tested, assumed setup)** | xbps | `/var/cache/xbps` |
 | Gentoo / Funtoo **(not tested, assumed setup)** | eclean or find | `/var/cache/distfiles`, `/var/cache/binpkgs` |

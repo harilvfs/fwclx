@@ -739,147 +739,22 @@ trash_paths = ["~/Downloads/old.iso"]</pre>
 
       <div class="target-toolbar">
         <div class="target-filters" role="group" aria-label="Filter targets">
-          <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All <span>31</span></button>
-          <button class="filter-btn" type="button" data-filter="safe" aria-pressed="false">Safe <span>11</span></button>
-          <button class="filter-btn" type="button" data-filter="root" aria-pressed="false">Root <span>8</span></button>
-          <button class="filter-btn" type="button" data-filter="opt-in" aria-pressed="false">Opt-in <span>12</span></button>
+          <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All <span>…</span></button>
+          <button class="filter-btn" type="button" data-filter="safe" aria-pressed="false">Safe <span>…</span></button>
+          <button class="filter-btn" type="button" data-filter="root" aria-pressed="false">Root <span>…</span></button>
+          <button class="filter-btn" type="button" data-filter="opt-in" aria-pressed="false">Opt-in <span>…</span></button>
         </div>
-        <p class="target-count" id="target-count" aria-live="polite">Showing 31 of 31 targets</p>
+        <p class="target-count" id="target-count" aria-live="polite">Loading cleanup targets…</p>
       </div>
 
-      <div class="target-ledger" id="target-ledger">
-        <article class="target-item" data-tag="root">
-          <div class="target-head"><span class="target-name">pkgcache</span><span class="tag tag-root">(root)</span></div>
-          <p>Old downloaded packages or unreachable store paths kept by the distribution.</p>
-        </article>
-        <article class="target-item" data-tag="root">
-          <div class="target-head"><span class="target-name">journal</span><span class="tag tag-root">(root)</span></div>
-          <p>System systemd journal logs, keeping the most recent 200 MiB.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">user-journal</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Per-user systemd journal logs, keeping the most recent 200 MiB.</p>
-        </article>
-        <article class="target-item" data-tag="root">
-          <div class="target-head"><span class="target-name">logs</span><span class="tag tag-root">(root)</span></div>
-          <p>Rotated <code>/var/log</code> files, crash reports, and coredumps.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">user-logs</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Rotated logs and crash files under <code>XDG_STATE_HOME</code>.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">home-logs</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Old <code>~/.xsession-errors</code>, rotated Xorg logs, and crash files under <code>~/.local/share</code>.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">caches</span><span class="tag tag-safe">(safe)</span></div>
-          <p>User cache entries under <code>XDG_CACHE_HOME</code> and legacy <code>~/.thumbnails</code>, leaving browser caches for the opt-in target.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">dev-caches</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Caches outside <code>XDG_CACHE_HOME</code> declared by cache variables or hidden tool directories.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">tool-caches</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Go, Conda, Gradle, Maven, NuGet, Composer, Bazel, pnpm, Ruby, Haskell, OCaml, Dart, ML model, ccache, and sccache caches outside <code>XDG_CACHE_HOME</code>.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">cargo</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Downloaded crate sources and cache, re-fetched on the next build.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">rustup-tmp</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Leftover rustup temporary and partial download files.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">builds</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Rust <code>target/</code> and JavaScript <code>node_modules/</code> directories next to project manifests.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">test-caches</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Python, JavaScript, and coverage caches inside project roots.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">toolchains</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Installed rustup toolchains that are neither default nor pinned by a project.</p>
-        </article>
-        <article class="target-item" data-tag="root">
-          <div class="target-head"><span class="target-name">system-caches</span><span class="tag tag-root">(root)</span></div>
-          <p>Opt-in. Regenerable allowlisted caches under <code>/var/cache</code> such as appstream, PackageKit, fwupd, fontconfig, man, and swcatalog.</p>
-        </article>
-        <article class="target-item" data-tag="root">
-          <div class="target-head"><span class="target-name">flatpak</span><span class="tag tag-root">(root)</span></div>
-          <p>Unused Flatpak runtimes from user and system installations.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">flatpak-apps</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Cache directories for Flatpak apps under <code>~/.var/app</code>; app data and config stay untouched.</p>
-        </article>
-        <article class="target-item" data-tag="root">
-          <div class="target-head"><span class="target-name">snap</span><span class="tag tag-root">(root)</span></div>
-          <p>Disabled Snap revisions and cached Snap package files.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">trash</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Files in the freedesktop trash, <code>~/.Trash</code>, and trash folders on mounted drives.</p>
-        </article>
-        <article class="target-item" data-tag="safe">
-          <div class="target-head"><span class="target-name">tmp</span><span class="tag tag-safe">(safe)</span></div>
-          <p>Current user's unused files in <code>/tmp</code>, <code>/var/tmp</code>, and Termux <code>$PREFIX/tmp</code> older than 10 days.</p>
-        </article>
-        <article class="target-item" data-tag="root">
-          <div class="target-head"><span class="target-name">root-caches</span><span class="tag tag-root">(root)</span></div>
-          <p>The root user's XDG cache directory.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">browser</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Installed browser caches detected from desktop entries.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">app-caches</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Electron and desktop app cache directories under <code>~/.config</code> and <code>~/.local/share</code>; app data and settings stay untouched.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">game-caches</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Steam shader caches and partial download or temp directories, including Flatpak Steam.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">desktop-index</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>KDE Baloo and GNOME Tracker index databases; they rebuild automatically.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">container-cache</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Prunes Docker/Podman build cache and dangling images only; containers, networks, and volumes stay untouched.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">orphans</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Report only. Reviews orphaned packages and unneeded dependencies; fwclx never removes packages.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">containers</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Report only. Podman, Docker, containerd, and Distrobox storage is never pruned.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">leftovers</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Report only. Downloaded package, disk image, and installer files in Downloads.</p>
-        </article>
-        <article class="target-item" data-tag="root">
-          <div class="target-head"><span class="target-name">ostree</span><span class="tag tag-root">(root)</span></div>
-          <p>rpm-ostree repository metadata cleanup only; deployments, kernels, and boot entries are never touched.</p>
-        </article>
-        <article class="target-item" data-tag="opt-in">
-          <div class="target-head"><span class="target-name">custom</span><span class="tag tag-opt">(opt-in)</span></div>
-          <p>Paths listed in <code>~/.config/fwclx/paths.toml</code>, including optional XDG trash mode; protected locations are refused.</p>
-        </article>
-      </div>
+      <div class="target-ledger" id="target-ledger" aria-live="polite"></div>
     </section>
 
     <section class="wrap section" id="distros">
       <div class="section-head">
         <p class="eyebrow">DISTRIBUTIONS</p>
         <h2>One binary, many package managers.</h2>
-        <p>Coverage follows the package manager and tools present on the system, so fwclx discovers cleanup locations instead of assuming a fixed layout.</p>
+        <p>Coverage follows the package manager and tools present on the system, so fwclx discovers cleanup locations instead of assuming a fixed layout. I checked Arch on my main machine; I checked Fedora, Ubuntu, Debian, and openSUSE in Distrobox. Other listed families are implemented but not yet locally verified.</p>
       </div>
 
       <div class="distro-table-wrap">
@@ -888,10 +763,10 @@ trash_paths = ["~/Downloads/old.iso"]</pre>
             <tr><th>Family</th><th>Package manager</th><th>Cache or store</th></tr>
           </thead>
           <tbody>
-            <tr><td>Arch / Manjaro / EndeavourOS / CachyOS / Garuda / Artix / SteamOS</td><td>pacman and paccache</td><td><code>/var/cache/pacman/pkg</code></td></tr>
-            <tr><td>Debian / Ubuntu / Mint / Pop!_OS / Kali / elementary / Zorin</td><td>apt</td><td><code>/var/cache/apt/archives</code></td></tr>
-            <tr><td>Fedora / RHEL / CentOS / Rocky / AlmaLinux / Amazon Linux / Nobara / Bazzite</td><td>dnf</td><td><code>/var/cache/dnf</code>, <code>/var/cache/libdnf5</code></td></tr>
-            <tr><td>openSUSE / SUSE</td><td>zypper</td><td><code>/var/cache/zypp</code></td></tr>
+            <tr><td>Arch / Manjaro / EndeavourOS / CachyOS / Garuda / Artix / SteamOS <span class="distro-status">(Arch checked on main machine)</span></td><td>pacman and paccache</td><td><code>/var/cache/pacman/pkg</code></td></tr>
+            <tr><td>Debian / Ubuntu / Mint / Pop!_OS / Kali / elementary / Zorin <span class="distro-status">(Debian and Ubuntu checked in Distrobox)</span></td><td>apt</td><td><code>/var/cache/apt/archives</code></td></tr>
+            <tr><td>Fedora / RHEL / CentOS / Rocky / AlmaLinux / Amazon Linux / Nobara / Bazzite <span class="distro-status">(Fedora checked in Distrobox)</span></td><td>dnf</td><td><code>/var/cache/dnf</code>, <code>/var/cache/libdnf5</code></td></tr>
+            <tr><td>openSUSE / SUSE <span class="distro-status">(openSUSE checked in Distrobox)</span></td><td>zypper</td><td><code>/var/cache/zypp</code></td></tr>
             <tr><td>Alpine / postmarketOS / Chimera <span class="distro-status">(not tested, assumed setup)</span></td><td>apk</td><td><code>/var/cache/apk</code></td></tr>
             <tr><td>Void <span class="distro-status">(not tested, assumed setup)</span></td><td>xbps</td><td><code>/var/cache/xbps</code></td></tr>
             <tr><td>Gentoo / Funtoo <span class="distro-status">(not tested, assumed setup)</span></td><td>eclean or find</td><td><code>/var/cache/distfiles</code>, <code>/var/cache/binpkgs</code></td></tr>
@@ -904,6 +779,7 @@ trash_paths = ["~/Downloads/old.iso"]</pre>
           </tbody>
         </table>
       </div>
+      <p class="note">No VM needed for a local smoke check. Run <code>sh scripts/distro-smoke.sh</code> inside an existing Distrobox container with <code>fwclx</code> on <code>PATH</code>; it checks distro detection, target listing, package-cache scan output, and the non-applying cleanup preview.</p>
     </section>
 
     <section class="wrap section" id="themes">
